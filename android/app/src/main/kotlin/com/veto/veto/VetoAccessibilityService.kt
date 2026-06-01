@@ -445,7 +445,7 @@ class VetoAccessibilityService : AccessibilityService() {
 
     private fun isDirectivesEnabled(): Boolean {
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        return prefs.getBoolean("flutter.system_directives_enabled", true)
+        return prefs.getBoolean("flutter.veto_system_directives_enabled", true)
     }
 
 

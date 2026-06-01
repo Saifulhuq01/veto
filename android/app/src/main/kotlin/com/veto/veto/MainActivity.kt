@@ -50,7 +50,7 @@ class MainActivity : FlutterActivity() {
     private fun startServicesIfEnabled() {
         try {
             val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-            val directivesEnabled = prefs.getBoolean("flutter.system_directives_enabled", true)
+            val directivesEnabled = prefs.getBoolean("flutter.veto_system_directives_enabled", true)
             if (directivesEnabled) {
                 val intent = Intent(this, VetoForegroundService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -59,12 +59,24 @@ class MainActivity : FlutterActivity() {
                     startService(intent)
                 }
             }
-            val vpnEnabled = prefs.getBoolean("flutter.block_websites_enabled", false)
+            val vpnEnabled = prefs.getBoolean("flutter.veto_block_websites_enabled", false)
             if (vpnEnabled && VpnService.prepare(this) == null) {
                 val intent = Intent(this, VetoVpnService::class.java).apply {
                     action = VetoVpnService.ACTION_START
                 }
                 startService(intent)
+            }
+
+            // Restore DND state
+            val dndEnabled = prefs.getBoolean("flutter.veto_block_notifications_enabled", false)
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (notificationManager.isNotificationPolicyAccessGranted) {
+                    notificationManager.setInterruptionFilter(
+                        if (dndEnabled) android.app.NotificationManager.INTERRUPTION_FILTER_NONE
+                        else android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                    )
+                }
             }
         } catch (e: Exception) {
             Log.e("MainActivity", "Failed to start services on boot: ${e.message}")

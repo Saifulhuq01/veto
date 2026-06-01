@@ -582,9 +582,9 @@ class _PermissionTile extends StatelessWidget {
       child: GlassPanel(
         borderRadius: 16,
         blurSigma: 24,
-        fillOpacity: isGranted ? 0.08 : 0.04,
+        fillOpacity: isGranted ? 0.15 : 0.04,
         borderColor: isGranted
-            ? VetoColors.secondary.withValues(alpha: 0.4)
+            ? VetoColors.secondary.withValues(alpha: 0.6)
             : VetoColors.glassBorder,
         padding: const EdgeInsets.all(16),
         child: Row(
@@ -595,7 +595,7 @@ class _PermissionTile extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isGranted
-                    ? VetoColors.secondary.withValues(alpha: 0.15)
+                    ? VetoColors.secondary.withValues(alpha: 0.25)
                     : Colors.amber.withValues(alpha: 0.1),
               ),
               child: Icon(

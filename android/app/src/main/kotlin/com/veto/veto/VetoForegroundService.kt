@@ -36,7 +36,7 @@ class VetoForegroundService : Service() {
         private const val TAG = "VetoForegroundService"
         private const val CHANNEL_ID = "veto_foreground_channel"
         private const val NOTIFICATION_ID = 8888
-        private const val POLL_INTERVAL_MS = 2500L
+        private const val POLL_INTERVAL_MS = 2000L // Poll every 2 seconds for responsiveness
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -117,7 +117,7 @@ class VetoForegroundService : Service() {
 
     private fun checkAppLimits() {
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val masterEnabled = prefs.getBoolean("flutter.system_directives_enabled", true)
+        val masterEnabled = prefs.getBoolean("flutter.veto_system_directives_enabled", true)
         if (!masterEnabled) {
             removeOverlay()
             return
@@ -135,8 +135,11 @@ class VetoForegroundService : Service() {
 
         if (limitRule != null) {
             val usageMinutes = getAppUsageMinutesToday(foregroundPackage)
+            Log.d(TAG, "App: ${limitRule.appName}, Usage: ${usageMinutes}m, Limit: ${limitRule.limitMinutes}m")
             if (usageMinutes >= limitRule.limitMinutes) {
-                if (currentBlockedPackage != foregroundPackage) {
+                // ALWAYS show overlay when limit is exceeded, regardless of current state
+                // This ensures persistent blocking — user can't just dismiss and continue
+                if (overlayView == null || currentBlockedPackage != foregroundPackage) {
                     showOverlay(limitRule.appName, limitRule.limitMinutes, foregroundPackage)
                 }
             } else {
@@ -145,28 +148,65 @@ class VetoForegroundService : Service() {
                 }
             }
         } else {
+            // No limit rule for this app — remove overlay if one was showing for a different app
             if (currentBlockedPackage != null && foregroundPackage != currentBlockedPackage) {
                 removeOverlay()
             }
         }
     }
 
+    /**
+     * Get the currently foreground package using UsageEvents.
+     * Tracks MOVE_TO_FOREGROUND and MOVE_TO_BACKGROUND events in a 5-minute window.
+     * Falls back to queryUsageStats if no active app is resolved.
+     */
     private fun getForegroundPackage(): String? {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val time = System.currentTimeMillis()
-        val events = usm.queryEvents(time - 15000, time)
+        
+        // Query last 5 minutes of events for robust state transitions
+        val events = usm.queryEvents(time - 5 * 60 * 1000, time)
         val event = UsageEvents.Event()
         var lastForegroundApp: String? = null
+        
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
                 lastForegroundApp = event.packageName
+            } else if (event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND) {
+                if (event.packageName == lastForegroundApp) {
+                    lastForegroundApp = null
+                }
+            }
+        }
+        
+        // Fallback to queryUsageStats if no recent events resolved the foreground app
+        if (lastForegroundApp == null) {
+            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, time - 30 * 1000, time)
+            if (!stats.isNullOrEmpty()) {
+                var lastActive: android.app.usage.UsageStats? = null
+                for (s in stats) {
+                    if (lastActive == null || s.lastTimeUsed > lastActive.lastTimeUsed) {
+                        lastActive = s
+                    }
+                }
+                // Only return if it was actually used within the last 15 seconds
+                if (lastActive != null && (time - lastActive.lastTimeUsed) < 15000) {
+                    lastForegroundApp = lastActive.packageName
+                }
             }
         }
         return lastForegroundApp
     }
 
-    private fun getAppUsageMinutesToday(packageName: String): Long {
+    /**
+     * Get accurate per-app usage minutes today using UsageEvents.
+     * 
+     * Uses event-level tracking instead of aggregated stats for real-time accuracy.
+     * Tracks MOVE_TO_FOREGROUND and MOVE_TO_BACKGROUND events to calculate
+     * precise foreground time including the current active session.
+     */
+    private fun getAppUsageMinutesToday(targetPackage: String): Long {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val calendar = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
@@ -176,15 +216,36 @@ class VetoForegroundService : Service() {
         }
         val startTime = calendar.timeInMillis
         val endTime = System.currentTimeMillis()
-        val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startTime, endTime)
-        if (stats != null) {
-            for (usageStats in stats) {
-                if (usageStats.packageName == packageName) {
-                    return usageStats.totalTimeInForeground / (1000 * 60)
+        
+        // Use queryEvents for accurate real-time usage calculation
+        val events = usm.queryEvents(startTime, endTime)
+        val event = UsageEvents.Event()
+        var totalForegroundMs = 0L
+        var lastForegroundTimestamp = 0L
+        
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName != targetPackage) continue
+            
+            when (event.eventType) {
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> {
+                    lastForegroundTimestamp = event.timeStamp
+                }
+                UsageEvents.Event.MOVE_TO_BACKGROUND -> {
+                    if (lastForegroundTimestamp > 0) {
+                        totalForegroundMs += event.timeStamp - lastForegroundTimestamp
+                        lastForegroundTimestamp = 0
+                    }
                 }
             }
         }
-        return 0L
+        
+        // If app is currently in foreground (no background event yet), add time until now
+        if (lastForegroundTimestamp > 0) {
+            totalForegroundMs += endTime - lastForegroundTimestamp
+        }
+        
+        return totalForegroundMs / (1000 * 60)
     }
 
     private fun showOverlay(appName: String, limitMinutes: Int, targetPackage: String) {
@@ -198,7 +259,7 @@ class VetoForegroundService : Service() {
 
             currentBlockedPackage = targetPackage
 
-            // Setup LayoutParams
+            // Setup LayoutParams — fully covering, touch-blocking overlay
             val params = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
@@ -208,9 +269,10 @@ class VetoForegroundService : Service() {
                     @Suppress("DEPRECATION")
                     WindowManager.LayoutParams.TYPE_PHONE
                 },
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                // FLAG_NOT_TOUCH_MODAL removed — overlay now captures ALL touches
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.CENTER
@@ -219,6 +281,8 @@ class VetoForegroundService : Service() {
             // Create beautiful glassmorphic block page programmatically
             val root = FrameLayout(this).apply {
                 setBackgroundColor(Color.parseColor("#FF0D0D11")) // Obsidian Dark Canvas
+                // Consume all touch events to prevent interaction with blocked app
+                setOnTouchListener { _, _ -> true }
             }
 
             val card = LinearLayout(this).apply {
@@ -331,7 +395,7 @@ class VetoForegroundService : Service() {
             try {
                 windowManager?.addView(root, params)
                 overlayView = root
-                Log.d(TAG, "Limit overlay drawn for $targetPackage")
+                Log.d(TAG, "Limit overlay drawn for $targetPackage (limit: ${limitMinutes}m)")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to add window overlay: ${e.message}")
             }
@@ -379,6 +443,7 @@ class VetoForegroundService : Service() {
             }
             list
         } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse app limits: ${e.message}")
             emptyList()
         }
     }

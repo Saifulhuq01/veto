@@ -1,17 +1,21 @@
 package com.veto.veto
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.SocketTimeoutException
-import java.nio.ByteBuffer
 import org.json.JSONArray
 
 class VetoVpnService : VpnService(), Runnable {
@@ -20,6 +24,8 @@ class VetoVpnService : VpnService(), Runnable {
         private const val TAG = "VetoVpnService"
         const val ACTION_START = "com.veto.veto.START_VPN"
         const val ACTION_STOP = "com.veto.veto.STOP_VPN"
+        private const val NOTIFICATION_ID = 8889
+        private const val CHANNEL_ID = "veto_vpn_channel"
     }
 
     private var vpnThread: Thread? = null
@@ -27,7 +33,22 @@ class VetoVpnService : VpnService(), Runnable {
     private var isRunning = false
     private var blockedWebsitesList: List<String> = emptyList()
 
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                buildNotification(),
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        }
+
         if (intent != null) {
             when (intent.action) {
                 ACTION_START -> startVpn()
@@ -40,6 +61,29 @@ class VetoVpnService : VpnService(), Runnable {
     override fun onDestroy() {
         stopVpn()
         super.onDestroy()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val name = "Veto Website Blocker"
+            val channel = NotificationChannel(CHANNEL_ID, name, NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Enforces website blocking rules"
+                setShowBadge(false)
+            }
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Veto Website Blocker Active")
+            .setContentText("Redirecting blocked domains.")
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setOngoing(true)
+            .build()
     }
 
     @Synchronized
@@ -64,17 +108,18 @@ class VetoVpnService : VpnService(), Runnable {
         vpnThread?.interrupt()
         vpnThread = null
         Log.d(TAG, "VetoVpnService stopped")
+        stopForeground(true)
         stopSelf()
     }
 
     private fun loadBlockedWebsites() {
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val enabled = prefs.getBoolean("flutter.block_websites_enabled", false)
+        val enabled = prefs.getBoolean("flutter.veto_block_websites_enabled", false)
         if (!enabled) {
             blockedWebsitesList = emptyList()
             return
         }
-        val jsonStr = prefs.getString("flutter.blocked_websites", null)
+        val jsonStr = prefs.getString("flutter.veto_blocked_websites", null)
         blockedWebsitesList = if (jsonStr != null) {
             try {
                 val arr = JSONArray(jsonStr)
@@ -99,15 +144,23 @@ class VetoVpnService : VpnService(), Runnable {
             builder.setSession("Veto DNS Blocker")
             builder.addAddress("10.0.0.2", 32)
             
-            // Route DNS requests into the VPN TUN interface
-            builder.addRoute("8.8.8.8", 32)
-            builder.addRoute("8.8.4.4", 32)
-            builder.addRoute("1.1.1.1", 32)
-            builder.addRoute("1.0.0.1", 32)
+            // Route extensive DNS lists to catch queries without breaking full traffic
+            val dnsServers = listOf(
+                "8.8.8.8", "8.8.4.4", "1.1.1.1", "1.0.0.1",
+                "9.9.9.9", "149.112.112.112", "208.67.222.222", "208.67.220.220"
+            )
+            dnsServers.forEach {
+                builder.addRoute(it, 32)
+            }
 
             builder.addDnsServer("8.8.8.8")
             builder.addDnsServer("1.1.1.1")
 
+            // Also block DoH (DNS over HTTPS) and DoT default ports for these servers by routing them? 
+            // VpnService routes all traffic for the specified IPs. 
+            // If DoT (TCP 853) is sent to 8.8.8.8, our processPacket ignores it (UDP 17 check)
+            // and drops it, forcing the device to fall back to UDP 53.
+            
             vpnInterface = builder.establish()
             if (vpnInterface == null) {
                 Log.e(TAG, "Failed to establish VPN interface")

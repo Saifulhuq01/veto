@@ -355,12 +355,12 @@ class _FloatingTopNav extends ConsumerWidget {
     final isPro = ref.watch(subscriptionProvider);
     final accessibility = ref.watch(accessibilityProvider);
 
-    showModalBottomSheet(
+    showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.75),
-      builder: (context) => BackdropFilter(
+      builder: (sheetContext) => BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
         child: Container(
           decoration: const BoxDecoration(
@@ -370,11 +370,12 @@ class _FloatingTopNav extends ConsumerWidget {
               top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
             ),
           ),
-          padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).padding.bottom + 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(sheetContext).padding.bottom + 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               Center(
                 child: Container(
                   width: 48,
@@ -525,8 +526,7 @@ class _FloatingTopNav extends ConsumerWidget {
                       subtitle: Text('Earn coins for focus sessions', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
                       trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
                       onTap: () {
-                        Navigator.pop(context);
-                        RewardsSheet.show(context);
+                        Navigator.pop(sheetContext, 'rewards');
                       },
                     ),
                     Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
@@ -537,8 +537,7 @@ class _FloatingTopNav extends ConsumerWidget {
                       subtitle: Text('Auto-block at night', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
                       trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
                       onTap: () {
-                        Navigator.pop(context);
-                        BedtimeSettingsPanel.show(context);
+                        Navigator.pop(sheetContext, 'bedtime');
                       },
                     ),
                     Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
@@ -549,8 +548,7 @@ class _FloatingTopNav extends ConsumerWidget {
                       subtitle: Text('Background sounds for focus', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
                       trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
                       onTap: () {
-                        Navigator.pop(context);
-                        AmbientSoundPanel.show(context);
+                        Navigator.pop(sheetContext, 'sounds');
                       },
                     ),
                     Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
@@ -561,8 +559,7 @@ class _FloatingTopNav extends ConsumerWidget {
                       subtitle: Text('Customize what blocked apps show', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
                       trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
                       onTap: () {
-                        Navigator.pop(context);
-                        BlockScreenCustomizer.show(context);
+                        Navigator.pop(sheetContext, 'style');
                       },
                     ),
                   ],
@@ -590,7 +587,7 @@ class _FloatingTopNav extends ConsumerWidget {
                       subtitle: Text('Save all settings as JSON', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
                       trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
                       onTap: () async {
-                        Navigator.pop(context);
+                        Navigator.pop(sheetContext);
                         final success = await ref.read(backupProvider.notifier).exportData();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -610,7 +607,7 @@ class _FloatingTopNav extends ConsumerWidget {
                       subtitle: Text('Restore from JSON file', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
                       trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
                       onTap: () async {
-                        Navigator.pop(context);
+                        Navigator.pop(sheetContext);
                         final success = await ref.read(backupProvider.notifier).importData();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -638,14 +635,32 @@ class _FloatingTopNav extends ConsumerWidget {
               const SizedBox(height: 12),
               GlassButton(
                 label: 'Close',
-                onPressed: () => Navigator.pop(context),
+                onPressed: () => Navigator.pop(sheetContext),
                 isExpanded: true,
               ),
             ],
           ),
+          ),
         ),
       ),
-    );
+    ).then((action) {
+      if (action != null && context.mounted) {
+        switch (action) {
+          case 'rewards':
+            RewardsSheet.show(context);
+            break;
+          case 'bedtime':
+            BedtimeSettingsPanel.show(context);
+            break;
+          case 'sounds':
+            AmbientSoundPanel.show(context);
+            break;
+          case 'style':
+            BlockScreenCustomizer.show(context);
+            break;
+        }
+      }
+    });
   }
 
   void _showPrivacyPolicyDialog(BuildContext context) {

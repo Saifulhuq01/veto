@@ -154,7 +154,7 @@ class VetoWidgetProvider : AppWidgetProvider() {
 
     private fun getActiveRulesCount(context: Context): Int {
         val prefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-        val enabled = prefs.getBoolean("flutter.system_directives_enabled", true)
+        val enabled = prefs.getBoolean("flutter.veto_system_directives_enabled", true)
         if (!enabled) return 0
         
         var count = 0
@@ -174,7 +174,7 @@ class VetoWidgetProvider : AppWidgetProvider() {
             }
         }
         // Blocked Websites
-        val websitesJson = prefs.getString("flutter.blocked_websites", null)
+        val websitesJson = prefs.getString("flutter.veto_blocked_websites", null)
         if (websitesJson != null) {
             try {
                 val arr = JSONArray(websitesJson)
