@@ -30,7 +30,7 @@ import android.widget.Toast
  * the entire app.
  *
  * CRITICAL PERFORMANCE CONSTRAINTS:
- * 1. 300ms debounce via Handler.postDelayed — only the LAST event in a
+ * 1. 300ms throttle via Handler.postDelayed — at most one scan per 300ms in a
  *    scroll burst triggers traversal. Without this, CPU would spike to 30%+.
  * 2. Package-level early-return — if no rules target the current package,
  *    zero work is done (< 0.01ms per event).
@@ -47,6 +47,12 @@ class VetoAccessibilityService : AccessibilityService() {
         const val ACTION_RELOAD_RULES = "com.veto.veto.RELOAD_RULES"
         private const val DEBOUNCE_MS = 300L
         private const val COOLDOWN_MS = 2000L // Prevent rapid back-press spam
+        private val INSTAGRAM_REELS_PLAYER_IDS = listOf(
+            "clips_viewer_container",
+            "clips_viewer_view_pager",
+            "root_clips_layout",
+            "reels_viewer",
+        )
     }
 
     private lateinit var rulesEngine: VetoRulesEngine
@@ -106,14 +112,17 @@ class VetoAccessibilityService : AccessibilityService() {
             }
             val deepTargets = targets.filter { it != VetoRulesEngine.WILDCARD }
             if (deepTargets.isNotEmpty() && directivesEnabled) {
-                // Deep block rule: runs whenever directives are enabled (lockdown or not)
-                pendingRunnable?.let { handler.removeCallbacks(it) }
-
-                val runnable = Runnable {
-                    performNodeScan(packageName, deepTargets)
+                // Deep block rule: runs whenever directives are enabled (lockdown or not).
+                // Throttle, don't debounce: a playing video fires content-changed
+                // events non-stop, so waiting for a quiet 300 ms would never scan.
+                if (pendingRunnable == null) {
+                    val runnable = Runnable {
+                        pendingRunnable = null
+                        performNodeScan(packageName, deepTargets)
+                    }
+                    pendingRunnable = runnable
+                    handler.postDelayed(runnable, DEBOUNCE_MS)
                 }
-                pendingRunnable = runnable
-                handler.postDelayed(runnable, DEBOUNCE_MS)
             }
         }
     }
@@ -172,24 +181,24 @@ class VetoAccessibilityService : AccessibilityService() {
                 "com.google.android.youtube:id/reel_container",
                 "com.google.android.youtube:id/shorts_control_container"
             )
-            "com.instagram.android" -> listOf(
-                "com.instagram.android:id/reels_viewer",
-                "com.instagram.android:id/reels_video",
-                "com.instagram.android:id/clips_video",
-                "com.instagram.android:id/instagram_reels_tab"
-            )
+            // Only the full-screen Reels player. Instagram also uses "reels" for
+            // the Stories tray and "clips_tab" for the always-visible tab button.
+            "com.instagram.android" -> INSTAGRAM_REELS_PLAYER_IDS.map { "com.instagram.android:id/$it" }
             else -> emptyList()
         }
 
         // 1. Fast path: search by exact view ID using framework-level search
         for (viewId in targets) {
             val matchingNodes = rootNode.findAccessibilityNodeInfosByViewId(viewId)
-            if (!matchingNodes.isNullOrEmpty()) {
+            // Apps keep off-screen tabs alive (Instagram keeps the Reels pager
+            // attached while you're on Home), so only visible nodes count.
+            if (!matchingNodes.isNullOrEmpty() && matchingNodes.any { it.isVisibleToUser }) {
                 Log.d(TAG, "Blocking triggered by fast view ID match: $viewId")
                 executeBlock(if (packageName == "com.google.android.youtube") "YouTube Shorts" else "Instagram Reels")
                 recycleNodes(matchingNodes)
                 return true
             }
+            recycleNodes(matchingNodes)
         }
 
         // 2. Slow path: safe depth-first search recursive traversal that recycles all child nodes
@@ -200,7 +209,7 @@ class VetoAccessibilityService : AccessibilityService() {
      * Recursively traverses layout nodes, immediately recycling child instances to avoid binder leaks.
      */
     private fun scanTreeRecursively(node: AccessibilityNodeInfo?, packageName: String): Boolean {
-        if (node == null) return false
+        if (node == null || !node.isVisibleToUser) return false
         val viewId = node.viewIdResourceName ?: ""
 
         if (packageName == "com.google.android.youtube") {
@@ -213,10 +222,7 @@ class VetoAccessibilityService : AccessibilityService() {
                 return true
             }
         } else if (packageName == "com.instagram.android") {
-            if (viewId.contains("reels_viewer") || 
-                viewId.contains("reels_video") || 
-                viewId.contains("clips_video") ||
-                viewId.contains("instagram_reels_tab")) {
+            if (isInstagramReelsPlayer(viewId)) {
                 Log.d(TAG, "Blocking triggered by Instagram layout ID (traversal): $viewId")
                 executeBlock("Instagram Reels Player")
                 return true
@@ -239,6 +245,7 @@ class VetoAccessibilityService : AccessibilityService() {
      * not just any text that happens to contain the word.
      */
     private fun isRelevantNode(node: AccessibilityNodeInfo, target: String, packageName: String): Boolean {
+        if (!node.isVisibleToUser) return false
         val contentDesc = node.contentDescription?.toString() ?: ""
         val viewId = node.viewIdResourceName ?: ""
         val text = node.text?.toString() ?: ""
@@ -254,18 +261,21 @@ class VetoAccessibilityService : AccessibilityService() {
                 viewId.contains("shorts", ignoreCase = true) || 
                 viewId.contains("reel_container", ignoreCase = true)
             }
-            "com.instagram.android" -> {
-                viewId.contains("reels", ignoreCase = true) || 
-                viewId.contains("clips", ignoreCase = true)
-            }
+            "com.instagram.android" -> isInstagramReelsPlayer(viewId)
             else -> false
         }
 
         if (isPlayerLayout) return true
 
+        // Instagram: only the Reels tab itself counts, and only when it's the
+        // selected tab. Videos inside the home feed are labelled "Instagram Reels"
+        // and get "selected" while autoplaying — those must not trigger a block.
+        if (packageName == "com.instagram.android") {
+            return viewId.endsWith(":id/clips_tab") && node.isSelected
+        }
+
         return when {
             viewId.contains("shorts_pivot_header", ignoreCase = true) -> true
-            viewId.contains("reels_tab", ignoreCase = true) -> true
             isDescMatch && isSelected -> true
             isTextMatch && isSelected -> true
             else -> false
@@ -275,6 +285,10 @@ class VetoAccessibilityService : AccessibilityService() {
     /**
      * Execute the block action: GLOBAL_ACTION_BACK + popup message overlay.
      */
+    /** Ids that exist only inside Instagram's full-screen Reels viewer (checked on Instagram 2026-11). */
+    private fun isInstagramReelsPlayer(viewId: String): Boolean =
+        INSTAGRAM_REELS_PLAYER_IDS.any { viewId.endsWith(":id/$it") }
+
     private fun executeBlock(target: String) {
         val now = System.currentTimeMillis()
         if (now - lastBlockTimestamp < COOLDOWN_MS) return
@@ -435,6 +449,7 @@ class VetoAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         pendingRunnable?.let { handler.removeCallbacks(it) }
+        pendingRunnable = null
     }
 
     override fun onDestroy() {

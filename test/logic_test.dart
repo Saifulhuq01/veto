@@ -46,6 +46,8 @@ void main() {
       expect(VetoGlyphs.fromCode(0xe3ae), VetoGlyphs.laptop); // laptop_mac (profiles)
       expect(VetoGlyphs.fromCode(0xe05d), VetoGlyphs.play); // play_circle (deep blocks)
       expect(VetoGlyphs.fromCode(0xe645), VetoGlyphs.rain); // ambient sound
+      // 0xe02c (movie) sits inside the new glyph range — it must still mean film.
+      expect(VetoGlyphs.fromCode(0xe02c), VetoGlyphs.film);
     });
 
     test('unknown codes fall back instead of showing a blank box', () {

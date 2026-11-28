@@ -326,7 +326,8 @@ def main():
         lines.append(f"    0x{code:x}: {n},")
     lines += ["  };", "",
               "  /// Resolves a stored icon code (new glyph or legacy Material) to a glyph.",
-              "  static IconData fromCode(int code) => byCode[code] ?? _legacy[code] ?? focus;",
+              "  /// Legacy codes win: a few old Material codes fall inside the glyph range.",
+              "  static IconData fromCode(int code) => _legacy[code] ?? byCode[code] ?? focus;",
               "}", ""]
     with open(os.path.join(ROOT, "lib", "core", "icons", "veto_glyphs.dart"), "w") as f:
         f.write("\n".join(lines))

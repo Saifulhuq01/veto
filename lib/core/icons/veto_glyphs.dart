@@ -182,5 +182,6 @@ class VetoGlyphs {
   };
 
   /// Resolves a stored icon code (new glyph or legacy Material) to a glyph.
-  static IconData fromCode(int code) => byCode[code] ?? _legacy[code] ?? focus;
+  /// Legacy codes win: a few old Material codes fall inside the glyph range.
+  static IconData fromCode(int code) => _legacy[code] ?? byCode[code] ?? focus;
 }

@@ -107,6 +107,7 @@ class BlockScreenCustomizer extends ConsumerWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => const BlockScreenCustomizer(),

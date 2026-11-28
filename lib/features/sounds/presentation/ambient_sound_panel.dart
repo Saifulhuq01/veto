@@ -15,6 +15,7 @@ class AmbientSoundPanel extends ConsumerWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: VetoColors.ink.withValues(alpha: 0.6),
       builder: (context) => const AmbientSoundPanel(),

@@ -310,6 +310,7 @@ void _showAchievementsSheet(BuildContext context, WidgetRef ref) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => Container(
@@ -418,6 +419,7 @@ void _showSettingsSheet(BuildContext context, WidgetRef ref) {
     showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (sheetContext) => Container(
