@@ -116,7 +116,11 @@ class VetoRulesEngine(private val context: Context) {
      * normally clears the flag, but if Android kills Veto mid-session nothing
      * would — so we also honour the end time Flutter persisted.
      */
-    fun isLockdownActive(): Boolean {
+    fun isLockdownActive(): Boolean =
+        isManualLockdownActive() || VetoBedtime.isActiveNow(context)
+
+    /** A lockdown the user started (or that a planner notification started). */
+    fun isManualLockdownActive(): Boolean {
         if (!prefs.getBoolean("is_lockdown_active", false)) return false
         val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val endEpoch = try {

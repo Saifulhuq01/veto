@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:just_audio/just_audio.dart';
@@ -72,13 +73,27 @@ class AmbientSoundState {
 class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
   AmbientSoundNotifier() : super(_initialState) {
     _loadPrefs();
-    _initPlayers();
+    _ready = _initPlayers();
   }
 
   static const _prefsAutoPlayKey = 'veto_ambient_autoplay';
 
   /// Audio players per sound ID.
   final Map<String, AudioPlayer> _players = {};
+
+  /// Ids whose audio actually loaded — a sound is only shown as playing if
+  /// its player has something to play.
+  final Set<String> _loaded = {};
+  late final Future<void> _ready;
+
+  /// `play()` only completes when playback stops, which for a looping sound
+  /// is never — so start it without awaiting, or the next sound never starts.
+  Future<void> _start(AudioPlayer player) async {
+    try {
+      await player.seek(Duration.zero);
+      unawaited(player.play());
+    } catch (_) {}
+  }
 
   static const _initialState = AmbientSoundState(
     sounds: [
@@ -114,8 +129,9 @@ class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
         // Try to load asset — will fail gracefully if asset doesn't exist yet
         try {
           await player.setAsset(sound.assetPath);
+          _loaded.add(sound.id);
         } catch (_) {
-          // Asset not bundled yet — player ready for when assets are added
+          // Couldn't load this sound — it stays off instead of pretending to play
         }
         _players[sound.id] = player;
       } catch (_) {
@@ -125,6 +141,9 @@ class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
   }
 
   Future<void> toggleSound(String id) async {
+    await _ready;
+    final wantsOn = !state.sounds.firstWhere((s) => s.id == id).isPlaying;
+    if (wantsOn && !_loaded.contains(id)) return;
     final updatedSounds = state.sounds.map((s) {
       if (s.id == id) return s.copyWith(isPlaying: !s.isPlaying);
       return s;
@@ -139,10 +158,7 @@ class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
     final player = _players[id];
     if (player != null) {
       if (sound.isPlaying) {
-        try {
-          await player.seek(Duration.zero);
-          await player.play();
-        } catch (_) {}
+        await _start(player);
       } else {
         await player.pause();
       }
@@ -164,21 +180,22 @@ class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
   }
 
   Future<void> applyPreset(SoundPreset preset) async {
+    await _ready;
     final updatedSounds = state.sounds.map((s) {
-      final shouldPlay = preset.activeSoundIds.contains(s.id);
+      final shouldPlay = preset.activeSoundIds.contains(s.id) && _loaded.contains(s.id);
       return s.copyWith(isPlaying: shouldPlay);
     }).toList();
 
-    state = state.copyWith(sounds: updatedSounds, isGloballyPlaying: true);
+    state = state.copyWith(
+      sounds: updatedSounds,
+      isGloballyPlaying: updatedSounds.any((s) => s.isPlaying),
+    );
 
     for (final sound in updatedSounds) {
       final player = _players[sound.id];
       if (player == null) continue;
       if (sound.isPlaying) {
-        try {
-          await player.seek(Duration.zero);
-          await player.play();
-        } catch (_) {}
+        await _start(player);
       } else {
         await player.pause();
       }
@@ -198,6 +215,7 @@ class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
 
   Future<void> startAutoPlay() async {
     if (!state.autoPlayOnLockdown) return;
+    await _ready;
     if (state.activeSoundCount == 0) {
       await applyPreset(presets.first);
     } else {
@@ -205,9 +223,7 @@ class AmbientSoundNotifier extends StateNotifier<AmbientSoundState> {
       for (final sound in state.sounds) {
         if (sound.isPlaying) {
           final player = _players[sound.id];
-          if (player != null) {
-            try { await player.play(); } catch (_) {}
-          }
+          if (player != null) await _start(player);
         }
       }
     }

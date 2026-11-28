@@ -70,7 +70,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Block all apps during sleep hours.\nOnly essential apps remain accessible.',
+              'Your blocked apps stay locked during sleep hours,\neven when Veto is closed.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,

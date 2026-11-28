@@ -16,10 +16,12 @@ import 'features/directives/providers/accessibility_provider.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/onboarding/providers/onboarding_provider.dart';
 import 'core/widgets/veto_card.dart';
+import 'core/widgets/paywall_sheet.dart';
 import 'core/widgets/veto_button.dart';
 import 'features/analytics/presentation/analytics_screen.dart';
 import 'features/rewards/presentation/rewards_sheet.dart';
 import 'features/bedtime/presentation/bedtime_settings.dart';
+import 'features/bedtime/providers/bedtime_provider.dart';
 import 'features/sounds/presentation/ambient_sound_panel.dart';
 import 'features/settings/providers/backup_provider.dart';
 import 'features/directives/presentation/widgets/block_screen_customizer.dart';
@@ -172,6 +174,8 @@ class _TopBar extends ConsumerWidget {
     final top = MediaQuery.of(context).padding.top;
     final timer = ref.watch(timerProvider);
     final locked = timer.isRunning && !timer.isPaused;
+    final guarded = ref.watch(accessibilityProvider).isEnabled;
+    final bedtime = ref.watch(bedtimeProvider).isCurrentlyActive;
     return Positioned(
       top: 0,
       left: 0,
@@ -204,7 +208,12 @@ class _TopBar extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                _StatusTag(locked: locked, windDown: timer.isWindDown),
+                _StatusTag(
+                  locked: locked || bedtime,
+                  windDown: timer.isWindDown,
+                  unguarded: (locked || bedtime) && !guarded,
+                  bedtime: bedtime && !locked,
+                ),
                 const Spacer(),
                 _NavButton(
                   icon: VetoGlyphs.medal,
@@ -229,9 +238,18 @@ class _TopBar extends ConsumerWidget {
 
 /// Small mono tag next to the wordmark: READY, or a blinking LOCKED.
 class _StatusTag extends StatefulWidget {
-  const _StatusTag({required this.locked, required this.windDown});
+  const _StatusTag({
+    required this.locked,
+    required this.windDown,
+    this.unguarded = false,
+    this.bedtime = false,
+  });
   final bool locked;
   final bool windDown;
+
+  /// Locked, but Android switched Veto's accessibility service off.
+  final bool unguarded;
+  final bool bedtime;
 
   @override
   State<_StatusTag> createState() => _StatusTagState();
@@ -269,9 +287,13 @@ class _StatusTagState extends State<_StatusTag> with SingleTickerProviderStateMi
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.locked
-        ? (widget.windDown ? VetoColors.amber : VetoColors.veto)
-        : VetoColors.boneFaint;
+    final color = !widget.locked
+        ? VetoColors.boneFaint
+        : widget.unguarded || widget.windDown
+            ? VetoColors.amber
+            : widget.bedtime
+                ? VetoColors.lilac
+                : VetoColors.veto;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -288,7 +310,15 @@ class _StatusTagState extends State<_StatusTag> with SingleTickerProviderStateMi
           ),
           const SizedBox(width: 6),
           Text(
-            widget.locked ? (widget.windDown ? 'ENDING' : 'LOCKED') : 'READY',
+            !widget.locked
+                ? 'READY'
+                : widget.unguarded
+                    ? 'UNGUARDED'
+                    : widget.bedtime
+                        ? 'BEDTIME'
+                        : widget.windDown
+                            ? 'ENDING'
+                            : 'LOCKED',
             style: TextStyle(
               fontFamily: 'PlexMono',
               fontSize: 9.5,
@@ -413,7 +443,6 @@ void _showAchievementsSheet(BuildContext context, WidgetRef ref) {
   }
 
 void _showSettingsSheet(BuildContext context, WidgetRef ref) {
-    final isPro = ref.watch(subscriptionProvider);
     final accessibility = ref.watch(accessibilityProvider);
 
     showModalBottomSheet<String>(
@@ -462,53 +491,55 @@ void _showSettingsSheet(BuildContext context, WidgetRef ref) {
               ),
               const SizedBox(height: 24),
 
-              // ── Pro Subscription Switcher ──
-              VetoCard(
-                borderRadius: 16,
-                blurSigma: 16,
-                padding: const EdgeInsets.all(16),
-                borderColor: isPro ? VetoColors.secondary.withValues(alpha: 0.3) : VetoColors.glassBorder,
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isPro ? VetoColors.secondary.withValues(alpha: 0.1) : VetoColors.bone.withValues(alpha: 0.05),
+              // ── Pro status (live) — unlocking goes through the paywall ──
+              Consumer(builder: (context, ref, _) {
+                final isPro = ref.watch(subscriptionProvider);
+                return VetoCard(
+                  borderRadius: 16,
+                  padding: const EdgeInsets.all(16),
+                  borderColor: isPro ? VetoColors.amber.withValues(alpha: 0.45) : VetoColors.rule,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isPro ? VetoColors.amberWash : VetoColors.bone10,
+                        ),
+                        child: Icon(
+                          isPro ? VetoGlyphs.crown : VetoGlyphs.person,
+                          color: isPro ? VetoColors.amber : VetoColors.bone60,
+                        ),
                       ),
-                      child: Icon(
-                        isPro ? VetoGlyphs.crown : VetoGlyphs.person,
-                        color: isPro ? VetoColors.secondary : VetoColors.bone60,
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isPro ? 'Veto Pro · early access' : 'Veto Free',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: VetoColors.bone, fontSize: 14),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isPro
+                                  ? 'All profiles and website blocking unlocked, free during beta.'
+                                  : 'Pro is free while Veto is in beta.',
+                              style: TextStyle(fontSize: 11, color: VetoColors.bone.withValues(alpha: 0.5)),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isPro ? 'Veto Pro Active' : 'Veto Free Tier',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: VetoColors.bone, fontSize: 14),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isPro ? 'Unlimited profiles & deep blocking rules active.' : 'Upgrade to unlock all focus profiles & schedules.',
-                            style: TextStyle(fontSize: 11, color: VetoColors.bone.withValues(alpha: 0.5)),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Switch(
-                      value: isPro,
-                      activeColor: VetoColors.secondary,
-                      onChanged: (val) async {
-                        await ref.read(subscriptionProvider.notifier).setPro(val);
-                      },
-                    ),
-                  ],
-                ),
-              ),
+                      if (!isPro)
+                        TextButton(
+                          onPressed: () => PaywallSheet.show(context),
+                          child: const Text('Unlock', style: TextStyle(color: VetoColors.amber)),
+                        ),
+                    ],
+                  ),
+                );
+              }),
               const SizedBox(height: 20),
 
               const Text(

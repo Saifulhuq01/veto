@@ -201,6 +201,12 @@ class MainActivity : FlutterActivity() {
                         try {
                             val active = call.argument<Boolean>("active") ?: false
                             rulesEngine.setLockdownActive(active)
+                            // The guard service provides the fallback block screen if
+                            // Android switches the accessibility service off mid-lockdown.
+                            if (active) {
+                                val fgs = Intent(this, VetoForegroundService::class.java)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(fgs) else startService(fgs)
+                            }
                             
                             // Broadcast to reload service state
                             val intent = Intent(VetoAccessibilityService.ACTION_RELOAD_RULES)
@@ -434,6 +440,46 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             result.error("ERROR", e.message, null)
                         }
+                    }
+
+                    "scheduleNotification" -> {
+                        try {
+                            VetoScheduler.schedule(
+                                this,
+                                id = call.argument<Int>("id") ?: 0,
+                                title = call.argument<String>("title") ?: "Veto",
+                                body = call.argument<String>("body") ?: "",
+                                hour = call.argument<Int>("hour") ?: 0,
+                                minute = call.argument<Int>("minute") ?: 0,
+                                repeating = call.argument<Boolean>("repeating") ?: false,
+                            )
+                            result.success(null)
+                        } catch (e: Exception) {
+                            result.error("SCHEDULE_FAILED", e.message, null)
+                        }
+                    }
+
+                    "cancelNotification" -> {
+                        VetoScheduler.cancel(this, call.argument<Int>("id") ?: 0)
+                        result.success(null)
+                    }
+
+                    "getAppCategory" -> {
+                        val pkg = call.argument<String>("packageName") ?: ""
+                        val category = try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                when (packageManager.getApplicationInfo(pkg, 0).category) {
+                                    android.content.pm.ApplicationInfo.CATEGORY_GAME,
+                                    android.content.pm.ApplicationInfo.CATEGORY_VIDEO,
+                                    android.content.pm.ApplicationInfo.CATEGORY_AUDIO -> "entertainment"
+                                    android.content.pm.ApplicationInfo.CATEGORY_PRODUCTIVITY -> "education"
+                                    else -> "other"
+                                }
+                            } else "other"
+                        } catch (_: Exception) {
+                            "other"
+                        }
+                        result.success(category)
                     }
 
                     else -> result.notImplemented()

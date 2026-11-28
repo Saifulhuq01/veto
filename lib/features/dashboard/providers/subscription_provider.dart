@@ -17,6 +17,8 @@ class SubscriptionNotifier extends StateNotifier<bool> {
     await prefs.setBool('veto_is_pro', isPro);
   }
 
+  /// Veto has no billing yet: during early access, "unlocking" Pro is free.
+  /// When Google Play Billing is added, this is where the purchase flow goes.
   Future<void> buyPro() async {
     await setPro(true);
   }
