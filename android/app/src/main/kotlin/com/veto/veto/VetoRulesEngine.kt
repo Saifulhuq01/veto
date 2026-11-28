@@ -23,6 +23,10 @@ class VetoRulesEngine(private val context: Context) {
     companion object {
         private const val PREFS_NAME = "veto_rules"
         private const val KEY_DEEP_BLOCKS = "veto_deep_block_rules"
+        // Whole-app blocks ("*" rules) live in their own set so they can never
+        // overwrite (or be erased together with) a package's deep-block targets.
+        private const val KEY_APP_BLOCKS = "veto_app_block_packages"
+        const val WILDCARD = "*"
     }
 
     private val prefs: SharedPreferences
@@ -33,37 +37,22 @@ class VetoRulesEngine(private val context: Context) {
      * Returns a map of packageName → list of target node texts.
      */
     fun getActiveRules(): Map<String, List<String>> {
-        var json = prefs.getString(KEY_DEEP_BLOCKS, null)
-        if (json == null) {
-            try {
-                val defaults = JSONObject().apply {
-                    put("com.google.android.youtube", JSONArray(listOf("Shorts", "shorts_pivot_header")))
-                    put("com.instagram.android", JSONArray(listOf("Reels", "reels_tab")))
-                }
-                json = defaults.toString()
-                prefs.edit().putString(KEY_DEEP_BLOCKS, json).apply()
-            } catch (e: Exception) {
-                // ignore
+        migrateLegacyWildcards()
+        val result = mutableMapOf<String, MutableList<String>>()
+        val obj = getActiveRulesRaw()
+        obj.keys().forEach { key ->
+            val arr = obj.optJSONArray(key) ?: return@forEach
+            val targets = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val t = arr.optString(i)
+                if (t.isNotEmpty() && t != WILDCARD) targets.add(t)
             }
+            if (targets.isNotEmpty()) result[key] = targets
         }
-        if (json == null) return emptyMap()
-        return try {
-            val obj = JSONObject(json)
-            val result = mutableMapOf<String, List<String>>()
-            obj.keys().forEach { key ->
-                val arr = obj.getJSONArray(key)
-                val targets = mutableListOf<String>()
-                for (i in 0 until arr.length()) {
-                    targets.add(arr.getString(i))
-                }
-                if (targets.isNotEmpty()) {
-                    result[key] = targets
-                }
-            }
-            result
-        } catch (e: Exception) {
-            emptyMap()
+        for (pkg in getAppBlocks()) {
+            result.getOrPut(pkg) { mutableListOf() }.add(WILDCARD)
         }
+        return result
     }
 
     /**
@@ -74,6 +63,14 @@ class VetoRulesEngine(private val context: Context) {
      * @param enabled Whether to enable or disable this rule
      */
     fun setRule(packageName: String, targets: List<String>, enabled: Boolean) {
+        migrateLegacyWildcards()
+        if (targets.size == 1 && targets[0] == WILDCARD) {
+            val blocks = getAppBlocks().toMutableSet()
+            if (enabled) blocks.add(packageName) else blocks.remove(packageName)
+            prefs.edit().putStringSet(KEY_APP_BLOCKS, blocks).apply()
+            return
+        }
+
         val current = getActiveRulesRaw()
 
         if (enabled && targets.isNotEmpty()) {
@@ -93,7 +90,9 @@ class VetoRulesEngine(private val context: Context) {
      * Get the raw JSON string for MethodChannel return.
      */
     fun getActiveRulesJson(): String {
-        return prefs.getString(KEY_DEEP_BLOCKS, "{}") ?: "{}"
+        val obj = JSONObject()
+        getActiveRules().forEach { (pkg, targets) -> obj.put(pkg, JSONArray(targets)) }
+        return obj.toString()
     }
 
     /**
@@ -112,12 +111,54 @@ class VetoRulesEngine(private val context: Context) {
         return getActiveRules()[packageName] ?: emptyList()
     }
 
+    /**
+     * A lockdown counts as active only until its scheduled end. The Dart timer
+     * normally clears the flag, but if Android kills Veto mid-session nothing
+     * would — so we also honour the end time Flutter persisted.
+     */
     fun isLockdownActive(): Boolean {
-        return prefs.getBoolean("is_lockdown_active", false)
+        if (!prefs.getBoolean("is_lockdown_active", false)) return false
+        val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val endEpoch = try {
+            flutterPrefs.getLong("flutter.lockdown_end_time", 0L)
+        } catch (_: ClassCastException) {
+            0L
+        }
+        if (endEpoch > 0L && System.currentTimeMillis() > endEpoch) {
+            setLockdownActive(false)
+            return false
+        }
+        return true
     }
 
     fun setLockdownActive(active: Boolean) {
         prefs.edit().putBoolean("is_lockdown_active", active).apply()
+    }
+
+    private fun getAppBlocks(): Set<String> =
+        prefs.getStringSet(KEY_APP_BLOCKS, emptySet()) ?: emptySet()
+
+    /** Older builds stored whole-app blocks as `pkg: ["*"]` inside the deep-rule map. */
+    private fun migrateLegacyWildcards() {
+        val raw = getActiveRulesRaw()
+        val moved = mutableListOf<String>()
+        raw.keys().forEach { key ->
+            val arr = raw.optJSONArray(key)
+            if (arr != null && (0 until arr.length()).any { arr.optString(it) == WILDCARD }) moved.add(key)
+        }
+        if (moved.isEmpty()) return
+        val blocks = getAppBlocks().toMutableSet()
+        moved.forEach { pkg ->
+            val arr = raw.getJSONArray(pkg)
+            val rest = JSONArray()
+            for (i in 0 until arr.length()) if (arr.optString(i) != WILDCARD) rest.put(arr.optString(i))
+            if (rest.length() == 0) raw.remove(pkg) else raw.put(pkg, rest)
+            blocks.add(pkg)
+        }
+        prefs.edit()
+            .putString(KEY_DEEP_BLOCKS, raw.toString())
+            .putStringSet(KEY_APP_BLOCKS, blocks)
+            .apply()
     }
 
     private fun getActiveRulesRaw(): JSONObject {

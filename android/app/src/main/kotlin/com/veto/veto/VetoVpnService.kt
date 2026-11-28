@@ -49,10 +49,15 @@ class VetoVpnService : VpnService(), Runnable {
             startForeground(NOTIFICATION_ID, buildNotification())
         }
 
-        if (intent != null) {
-            when (intent.action) {
-                ACTION_START -> startVpn()
-                ACTION_STOP -> stopVpn()
+        when (intent?.action) {
+            ACTION_START -> startVpn()
+            ACTION_STOP -> stopVpn()
+            else -> {
+                // Sticky restart by the system (null intent): resume only if the
+                // user still wants website blocking and VPN consent is intact.
+                val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                val wanted = prefs.getBoolean("flutter.veto_block_websites_enabled", false)
+                if (wanted && prepare(this) == null) startVpn() else stopVpn()
             }
         }
         return START_STICKY
@@ -79,7 +84,8 @@ class VetoVpnService : VpnService(), Runnable {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Veto Website Blocker Active")
             .setContentText("Redirecting blocked domains.")
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_veto)
+            .setColor(VetoStyle.VETO)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
@@ -97,7 +103,13 @@ class VetoVpnService : VpnService(), Runnable {
 
     @Synchronized
     private fun stopVpn() {
-        if (!isRunning) return
+        if (!isRunning) {
+            // Nothing running, but onStartCommand already called startForeground —
+            // don't leave an orphaned "blocker active" notification behind.
+            stopForeground(true)
+            stopSelf()
+            return
+        }
         isRunning = false
         try {
             vpnInterface?.close()
@@ -112,6 +124,8 @@ class VetoVpnService : VpnService(), Runnable {
         stopSelf()
     }
 
+    @Volatile private var lastListLoad = 0L
+
     private fun loadBlockedWebsites() {
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean("flutter.veto_block_websites_enabled", false)
@@ -125,7 +139,11 @@ class VetoVpnService : VpnService(), Runnable {
                 val arr = JSONArray(jsonStr)
                 val list = mutableListOf<String>()
                 for (i in 0 until arr.length()) {
-                    list.add(arr.getString(i).trim().lowercase())
+                    // Accept what people type: "https://www.YouTube.com/feed" → "youtube.com"
+                    val d = arr.getString(i).trim().lowercase()
+                        .substringAfter("://").substringBefore('/').substringBefore(':')
+                        .removePrefix("www.").trimEnd('.')
+                    if (d.isNotEmpty()) list.add(d)
                 }
                 list
             } catch (e: Exception) {
@@ -213,9 +231,18 @@ class VetoVpnService : VpnService(), Runnable {
             val domain = getQuestionDomain(packet, dnsStart)
             if (domain.isEmpty()) return
 
+            // Pick up list edits from the app without restarting the VPN
+            val now = System.currentTimeMillis()
+            if (now - lastListLoad > 5000L) {
+                lastListLoad = now
+                loadBlockedWebsites()
+            }
+
             var isBlocked = false
+            val query = domain.lowercase().trimEnd('.')
             for (blocked in blockedWebsitesList) {
-                if (domain.endsWith(blocked) || domain == blocked || domain.contains(".$blocked")) {
+                // Exact domain or a real subdomain — "x.com" must not match "netflix.com"
+                if (blocked.isNotEmpty() && (query == blocked || query.endsWith(".$blocked"))) {
                     isBlocked = true
                     break
                 }

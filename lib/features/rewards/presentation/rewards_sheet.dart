@@ -1,11 +1,11 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_panel.dart';
-import '../../../core/widgets/glass_button.dart';
+import '../../../core/widgets/veto_card.dart';
+import '../../../core/widgets/veto_button.dart';
 import '../providers/coins_provider.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 /// Rewards sheet — shows coin balance, daily challenge, streak multiplier, and shop preview.
 class RewardsSheet extends ConsumerWidget {
@@ -15,8 +15,9 @@ class RewardsSheet extends ConsumerWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => const RewardsSheet(),
     );
   }
@@ -25,11 +26,9 @@ class RewardsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final coins = ref.watch(coinsProvider);
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         decoration: const BoxDecoration(
-          color: Color(0xFA05050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -47,7 +46,7 @@ class RewardsSheet extends ConsumerWidget {
                 width: 48,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: VetoColors.bone.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -66,18 +65,18 @@ class RewardsSheet extends ConsumerWidget {
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                        colors: [VetoColors.amber, VetoColors.amber],
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFFFD700).withValues(alpha: 0.3),
+                          color: VetoColors.amber.withValues(alpha: 0.3),
                           blurRadius: 24,
                           spreadRadius: 4,
                         ),
                       ],
                     ),
-                    child: const Icon(Icons.monetization_on,
-                        color: Colors.white, size: 36),
+                    child: const Icon(VetoGlyphs.coin,
+                        color: VetoColors.bone, size: 36),
                   )
                       .animate()
                       .scale(duration: 500.ms, curve: Curves.elasticOut),
@@ -85,10 +84,11 @@ class RewardsSheet extends ConsumerWidget {
                   Text(
                     '${coins.totalCoins}',
                     style: const TextStyle(
-                      fontSize: 40,
+                      fontFamily: 'BigShoulders',
+                      fontSize: 52,
                       fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: -1,
+                      color: VetoColors.bone,
+                      letterSpacing: 0.6,
                     ),
                   )
                       .animate()
@@ -96,8 +96,9 @@ class RewardsSheet extends ConsumerWidget {
                   const Text(
                     'FOCUS COINS',
                     style: TextStyle(
+                      fontFamily: 'PlexMono',
                       fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w600,
                       color: VetoColors.onSurfaceVariant,
                       letterSpacing: 2.0,
                     ),
@@ -120,7 +121,7 @@ class RewardsSheet extends ConsumerWidget {
             const SizedBox(height: 24),
 
             // Streak multiplier
-            GlassPanel(
+            VetoCard(
               borderRadius: 14,
               blurSigma: 16,
               fillOpacity: 0.06,
@@ -135,7 +136,7 @@ class RewardsSheet extends ConsumerWidget {
                       color: VetoColors.orbFuchsia
                           .withValues(alpha: 0.15),
                     ),
-                    child: const Icon(Icons.bolt,
+                    child: const Icon(VetoGlyphs.bolt,
                         color: VetoColors.orbFuchsia, size: 22),
                   ),
                   const SizedBox(width: 12),
@@ -146,14 +147,14 @@ class RewardsSheet extends ConsumerWidget {
                         const Text(
                           'Streak Multiplier',
                           style: TextStyle(
-                              color: Colors.white,
+                              color: VetoColors.bone,
                               fontSize: 14,
                               fontWeight: FontWeight.w600),
                         ),
                         Text(
                           '${coins.streakMultiplier}x coins per focus minute',
                           style: TextStyle(
-                              color: Colors.white
+                              color: VetoColors.bone
                                   .withValues(alpha: 0.5),
                               fontSize: 12),
                         ),
@@ -163,7 +164,8 @@ class RewardsSheet extends ConsumerWidget {
                   Text(
                     '${coins.streakMultiplier}x',
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontFamily: 'BigShoulders',
+                      fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: VetoColors.orbFuchsia,
                     ),
@@ -175,7 +177,7 @@ class RewardsSheet extends ConsumerWidget {
 
             // Daily challenge
             if (coins.dailyChallenge != null) ...[
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: coins.dailyChallenge!.isCompleted ? 0.1 : 0.04,
@@ -193,15 +195,15 @@ class RewardsSheet extends ConsumerWidget {
                         color: coins.dailyChallenge!.isCompleted
                             ? VetoColors.secondary
                                 .withValues(alpha: 0.2)
-                            : Colors.amber.withValues(alpha: 0.15),
+                            : VetoColors.amber.withValues(alpha: 0.15),
                       ),
                       child: Icon(
                         coins.dailyChallenge!.isCompleted
-                            ? Icons.check_circle
-                            : Icons.emoji_events,
+                            ? VetoGlyphs.checkCircle
+                            : VetoGlyphs.medal,
                         color: coins.dailyChallenge!.isCompleted
                             ? VetoColors.secondary
-                            : Colors.amber,
+                            : VetoColors.amber,
                         size: 22,
                       ),
                     ),
@@ -215,8 +217,9 @@ class RewardsSheet extends ConsumerWidget {
                               const Text(
                                 'DAILY CHALLENGE',
                                 style: TextStyle(
+                                  fontFamily: 'PlexMono',
                                   fontSize: 9,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w600,
                                   color: VetoColors.onSurfaceVariant,
                                   letterSpacing: 1.5,
                                 ),
@@ -227,8 +230,9 @@ class RewardsSheet extends ConsumerWidget {
                                   child: Text(
                                     '✓ DONE',
                                     style: TextStyle(
+                                      fontFamily: 'PlexMono',
                                       fontSize: 9,
-                                      fontWeight: FontWeight.bold,
+                                      fontWeight: FontWeight.w600,
                                       color: VetoColors.secondary,
                                       letterSpacing: 1.0,
                                     ),
@@ -242,14 +246,14 @@ class RewardsSheet extends ConsumerWidget {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                              color: VetoColors.bone,
                             ),
                           ),
                           Text(
                             coins.dailyChallenge!.description,
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.white
+                              color: VetoColors.bone
                                   .withValues(alpha: 0.5),
                             ),
                           ),
@@ -261,9 +265,10 @@ class RewardsSheet extends ConsumerWidget {
                         Text(
                           '+${coins.dailyChallenge!.rewardCoins}',
                           style: const TextStyle(
-                            fontSize: 18,
+                            fontFamily: 'BigShoulders',
+                            fontSize: 23,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFFFFD700),
+                            color: VetoColors.amber,
                           ),
                         ),
                         const Text(
@@ -285,14 +290,15 @@ class RewardsSheet extends ConsumerWidget {
             const Text(
               'MULTIPLIER TIERS',
               style: TextStyle(
+                fontFamily: 'PlexMono',
                 fontSize: 11,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
                 color: VetoColors.onSurfaceVariant,
                 letterSpacing: 1.5,
               ),
             ),
             const SizedBox(height: 8),
-            GlassPanel(
+            VetoCard(
               borderRadius: 14,
               blurSigma: 16,
               fillOpacity: 0.03,
@@ -311,16 +317,15 @@ class RewardsSheet extends ConsumerWidget {
             ).animate().fadeIn(delay: 500.ms, duration: 300.ms),
             const SizedBox(height: 24),
 
-            GlassButton(
+            VetoButton(
               label: 'Close',
-              variant: GlassButtonVariant.secondary,
+              variant: VetoButtonVariant.secondary,
               onPressed: () => Navigator.pop(context),
               isExpanded: true,
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -340,8 +345,8 @@ class _MultiplierTier extends StatelessWidget {
     return Row(
       children: [
         Icon(
-          isActive ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: isActive ? VetoColors.secondary : Colors.white24,
+          isActive ? VetoGlyphs.checkCircle : VetoGlyphs.ring,
+          color: isActive ? VetoColors.secondary : VetoColors.bone24,
           size: 16,
         ),
         const SizedBox(width: 10),
@@ -349,7 +354,7 @@ class _MultiplierTier extends StatelessWidget {
           '$days day streak',
           style: TextStyle(
             fontSize: 12,
-            color: isActive ? Colors.white : Colors.white54,
+            color: isActive ? VetoColors.bone : VetoColors.bone54,
           ),
         ),
         const Spacer(),
@@ -358,7 +363,7 @@ class _MultiplierTier extends StatelessWidget {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: isActive ? VetoColors.orbFuchsia : Colors.white38,
+            color: isActive ? VetoColors.orbFuchsia : VetoColors.bone38,
           ),
         ),
       ],

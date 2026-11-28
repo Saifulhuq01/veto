@@ -1,11 +1,11 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_panel.dart';
-import '../../../core/widgets/glass_button.dart';
+import '../../../core/widgets/veto_card.dart';
+import '../../../core/widgets/veto_button.dart';
 import '../providers/ambient_sound_provider.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 /// Ambient sound mixer panel — floating bottom sheet for mixing sounds during focus.
 class AmbientSoundPanel extends ConsumerWidget {
@@ -15,8 +15,9 @@ class AmbientSoundPanel extends ConsumerWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.6),
       builder: (context) => const AmbientSoundPanel(),
     );
   }
@@ -25,11 +26,9 @@ class AmbientSoundPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final soundState = ref.watch(ambientSoundProvider);
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-      child: Container(
+    return Container(
         decoration: const BoxDecoration(
-          color: Color(0xFA05050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -47,7 +46,7 @@ class AmbientSoundPanel extends ConsumerWidget {
                 width: 48,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: VetoColors.bone.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -61,10 +60,11 @@ class AmbientSoundPanel extends ConsumerWidget {
                 const Text(
                   'AMBIENT SOUNDS',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontFamily: 'BigShoulders',
+                    fontSize: 21,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 2.0,
+                    color: VetoColors.bone,
+                    letterSpacing: 0.6,
                   ),
                 ),
                 if (soundState.isGloballyPlaying)
@@ -121,7 +121,7 @@ class AmbientSoundPanel extends ConsumerWidget {
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
-                          color: Colors.white70,
+                          color: VetoColors.bone70,
                         ),
                       ),
                     ),
@@ -137,7 +137,7 @@ class AmbientSoundPanel extends ConsumerWidget {
               final sound = entry.value;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: GlassPanel(
+                child: VetoCard(
                   borderRadius: 14,
                   blurSigma: 16,
                   fillOpacity: sound.isPlaying ? 0.08 : 0.03,
@@ -164,11 +164,10 @@ class AmbientSoundPanel extends ConsumerWidget {
                                 : VetoColors.glassWhite5,
                           ),
                           child: Icon(
-                            IconData(sound.iconCodePoint,
-                                fontFamily: 'MaterialIcons'),
+                            VetoGlyphs.fromCode(sound.iconCodePoint),
                             color: sound.isPlaying
                                 ? VetoColors.secondary
-                                : Colors.white38,
+                                : VetoColors.bone38,
                             size: 20,
                           ),
                         ),
@@ -180,8 +179,8 @@ class AmbientSoundPanel extends ConsumerWidget {
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: sound.isPlaying
-                              ? Colors.white
-                              : Colors.white54,
+                              ? VetoColors.bone
+                              : VetoColors.bone54,
                         ),
                       ),
                       const Spacer(),
@@ -218,7 +217,7 @@ class AmbientSoundPanel extends ConsumerWidget {
             const SizedBox(height: 8),
 
             // Auto-play toggle
-            GlassPanel(
+            VetoCard(
               borderRadius: 14,
               blurSigma: 16,
               fillOpacity: 0.03,
@@ -226,15 +225,15 @@ class AmbientSoundPanel extends ConsumerWidget {
                   horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.auto_awesome,
-                      color: Colors.white38, size: 18),
+                  const Icon(VetoGlyphs.sparkle,
+                      color: VetoColors.bone38, size: 18),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
                       'Auto-play on lockdown',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.white70,
+                        color: VetoColors.bone70,
                       ),
                     ),
                   ),
@@ -250,15 +249,14 @@ class AmbientSoundPanel extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            GlassButton(
+            VetoButton(
               label: 'Done',
-              variant: GlassButtonVariant.secondary,
+              variant: VetoButtonVariant.secondary,
               onPressed: () => Navigator.pop(context),
               isExpanded: true,
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }

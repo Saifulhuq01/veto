@@ -32,6 +32,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 shrinking needs >1 GB extra RAM at build time; the APK is only a few MB
+            // larger without it, so keep it off for builds on an 8 GB machine.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

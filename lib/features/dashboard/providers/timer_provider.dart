@@ -90,13 +90,17 @@ class TimerNotifier extends StateNotifier<TimerState> {
   Timer? _timer;
   final _channel = VetoMethodChannel();
 
+  /// Wall-clock end of the running session. Remaining time is always derived
+  /// from this, so the countdown can't drift when ticks are delayed (screen
+  /// off, CPU asleep, app in background).
+  int _endEpochMs = 0;
+
   /// Persist the lockdown end timestamp and total duration so the timer
   /// can be restored after process death.
   Future<void> _saveLockdownEndTime() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final endEpoch = DateTime.now().millisecondsSinceEpoch + (state.remainingSeconds * 1000);
-      await prefs.setInt('lockdown_end_time', endEpoch);
+      await prefs.setInt('lockdown_end_time', _endEpochMs);
       await prefs.setInt('lockdown_total_seconds', state.totalSeconds);
     } catch (_) {}
   }
@@ -122,10 +126,17 @@ class TimerNotifier extends StateNotifier<TimerState> {
       final remainingMs = endEpoch - now;
 
       if (remainingMs <= 0) {
-        // Session expired while process was dead — clean up
-        _channel.setLockdownActive(false);
+        // The session finished while Veto wasn't running. It still counts:
+        // credit it (streak, coins, analytics) and show the completion sheet.
+        final totalSec = prefs.getInt('lockdown_total_seconds') ?? 0;
         await prefs.remove('lockdown_end_time');
         await prefs.remove('lockdown_total_seconds');
+        if (totalSec > 0) {
+          state = TimerState(remainingSeconds: 0, totalSeconds: totalSec);
+          _complete();
+        } else {
+          _channel.setLockdownActive(false);
+        }
         return;
       }
 
@@ -148,7 +159,11 @@ class TimerNotifier extends StateNotifier<TimerState> {
 
   void start() {
     if (state.isRunning && !state.isPaused) return;
+    if (state.remainingSeconds <= 0) {
+      state = state.copyWith(remainingSeconds: state.totalSeconds);
+    }
 
+    _endEpochMs = DateTime.now().millisecondsSinceEpoch + state.remainingSeconds * 1000;
     state = state.copyWith(isRunning: true, isPaused: false);
     _channel.setLockdownActive(true);
     _saveLockdownEndTime();
@@ -157,38 +172,45 @@ class TimerNotifier extends StateNotifier<TimerState> {
     _ref.read(ambientSoundProvider.notifier).startAutoPlay();
 
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (state.remainingSeconds <= 0) {
-        _timer?.cancel();
-        
-        final completedMinutes = (state.totalSeconds / 60).ceil();
-        
-        state = state.copyWith(
-          isRunning: false,
-          isPaused: false,
-          remainingSeconds: 0,
-          sessionJustCompleted: true,
-          completedSessionMinutes: completedMinutes,
-        );
-        _channel.setLockdownActive(false);
-        _clearLockdownEndTime();
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+  }
 
-        // Record completed focus session and increment streak
-        _ref.read(streakProvider.notifier).recordFocusSession(completedMinutes);
-        _ref.read(usageStatsProvider.notifier).addFocusMinutes(completedMinutes);
-        _ref.read(analyticsProvider.notifier).recordSession(completedMinutes);
-        // Award focus coins with streak multiplier
-        final streakCount = _ref.read(streakProvider).streakCount;
-        _ref.read(coinsProvider.notifier).awardCoins(completedMinutes, streakCount);
+  void _tick() {
+    final remainingMs = _endEpochMs - DateTime.now().millisecondsSinceEpoch;
+    final remaining = remainingMs <= 0 ? 0 : (remainingMs / 1000).ceil();
+    if (remaining <= 0) {
+      _complete();
+      return;
+    }
+    if (remaining != state.remainingSeconds) {
+      state = state.copyWith(remainingSeconds: remaining);
+    }
+  }
 
-        // Stop ambient sounds on session completion
-        _ref.read(ambientSoundProvider.notifier).stopAll();
-        return;
-      }
-      state = state.copyWith(
-        remainingSeconds: state.remainingSeconds - 1,
-      );
-    });
+  void _complete() {
+    _timer?.cancel();
+    final completedMinutes = (state.totalSeconds / 60).ceil();
+
+    state = state.copyWith(
+      isRunning: false,
+      isPaused: false,
+      remainingSeconds: 0,
+      sessionJustCompleted: true,
+      completedSessionMinutes: completedMinutes,
+    );
+    _channel.setLockdownActive(false);
+    _clearLockdownEndTime();
+
+    // Record completed focus session and increment streak
+    _ref.read(streakProvider.notifier).recordFocusSession(completedMinutes);
+    _ref.read(usageStatsProvider.notifier).addFocusMinutes(completedMinutes);
+    _ref.read(analyticsProvider.notifier).recordSession(completedMinutes);
+    // Award focus coins with streak multiplier
+    final streakCount = _ref.read(streakProvider).streakCount;
+    _ref.read(coinsProvider.notifier).awardCoins(completedMinutes, streakCount);
+
+    // Stop ambient sounds on session completion
+    _ref.read(ambientSoundProvider.notifier).stopAll();
   }
 
   void pause() {

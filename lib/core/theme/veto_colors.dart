@@ -1,83 +1,114 @@
-import 'dart:ui';
+import 'package:flutter/painting.dart';
 
-import 'package:flutter/material.dart';
-
-/// Spatial Glass design system color palette.
-/// Derived from DESIGN.md — obsidian dark-mode with atmospheric light physics.
+/// Veto's palette — "red ink on black paper".
+///
+/// A veto is a refusal you stamp. The whole app is built from three things:
+/// warm ink-black paper, bone-white type, and one signal vermilion that only
+/// ever means *vetoed / locked / stop*. Three quieter inks tag the other kinds
+/// of data so each screen reads at a glance:
+///
+///   veto    vermilion  — lockdowns, blocks, primary actions
+///   amber   ochre      — time & schedules (planner, limits, coins)
+///   sage    green      — reclaimed time, completed, success
+///   lilac   violet     — night & calm (bedtime, sounds)
 class VetoColors {
   VetoColors._();
 
-  // ── Canvas ──
-  static const Color canvasBase = Color(0xFF05050A);
+  // ── Paper (surfaces) ──
+  static const Color ink = Color(0xFF0C0B0A);
+  static const Color inkRaised = Color(0xFF151311);
+  static const Color inkHigh = Color(0xFF1D1A17);
+  static const Color inkHigher = Color(0xFF27231F);
+  static const Color rule = Color(0xFF2B2723); // hairlines
+  static const Color ruleStrong = Color(0xFF3B3631);
 
-  // ── Surface hierarchy ──
-  static const Color surface = Color(0xFF131319);
-  static const Color surfaceDim = Color(0xFF131319);
-  static const Color surfaceBright = Color(0xFF393840);
-  static const Color surfaceContainerLowest = Color(0xFF0E0E14);
-  static const Color surfaceContainerLow = Color(0xFF1B1B22);
-  static const Color surfaceContainer = Color(0xFF1F1F26);
-  static const Color surfaceContainerHigh = Color(0xFF2A2930);
-  static const Color surfaceContainerHighest = Color(0xFF35343B);
-  static const Color surfaceVariant = Color(0xFF35343B);
+  // ── Type ──
+  static const Color bone = Color(0xFFEEE7DB);
+  static const Color boneDim = Color(0xFFA39B8F);
+  static const Color boneFaint = Color(0xFF6B645B);
+  static const Color bone70 = Color(0xB3EEE7DB);
+  static const Color bone60 = Color(0x99EEE7DB);
+  static const Color bone54 = Color(0x8AEEE7DB);
+  static const Color bone38 = Color(0x61EEE7DB);
+  static const Color bone30 = Color(0x4DEEE7DB);
+  static const Color bone24 = Color(0x3DEEE7DB);
+  static const Color bone10 = Color(0x1AEEE7DB);
 
-  // ── On-surface ──
-  static const Color onSurface = Color(0xFFE4E1EA);
-  static const Color onSurfaceVariant = Color(0xFFC4C7C8);
-  static const Color inverseSurface = Color(0xFFE4E1EA);
-  static const Color inverseOnSurface = Color(0xFF303037);
+  // ── Signal inks ──
+  static const Color veto = Color(0xFFFF4D2E);
+  static const Color vetoDeep = Color(0xFFC7321A);
+  static const Color vetoWash = Color(0x1FFF4D2E); // 12% tint for fills
+  static const Color amber = Color(0xFFF5B841);
+  static const Color amberWash = Color(0x1FF5B841);
+  static const Color sage = Color(0xFF8FD5A6);
+  static const Color sageWash = Color(0x1F8FD5A6);
+  static const Color lilac = Color(0xFFA99BFF);
+  static const Color lilacWash = Color(0x1FA99BFF);
 
-  // ── Primary ──
-  static const Color primary = Color(0xFFFFFFFF);
-  static const Color onPrimary = Color(0xFF2F3131);
-  static const Color primaryContainer = Color(0xFFE2E2E2);
-  static const Color onPrimaryContainer = Color(0xFF636565);
-  static const Color inversePrimary = Color(0xFF5D5F5F);
-  static const Color primaryFixed = Color(0xFFE2E2E2);
-  static const Color primaryFixedDim = Color(0xFFC6C6C7);
+  // ─────────────────────────────────────────────────────────────────────────
+  // Semantic aliases. Older screens were written against a Material-style
+  // token set; these map those names onto the new palette so every screen
+  // speaks the same language.
+  // ─────────────────────────────────────────────────────────────────────────
+  static const Color canvasBase = ink;
 
-  // ── Secondary (Emerald) ──
-  static const Color secondary = Color(0xFF4EDEA3);
-  static const Color onSecondary = Color(0xFF003824);
-  static const Color secondaryContainer = Color(0xFF00A572);
-  static const Color onSecondaryContainer = Color(0xFF00311F);
-  static const Color secondaryFixed = Color(0xFF6FFBBE);
-  static const Color secondaryFixedDim = Color(0xFF4EDEA3);
+  static const Color surface = inkRaised;
+  static const Color surfaceDim = ink;
+  static const Color surfaceBright = inkHigher;
+  static const Color surfaceContainerLowest = ink;
+  static const Color surfaceContainerLow = inkRaised;
+  static const Color surfaceContainer = inkRaised;
+  static const Color surfaceContainerHigh = inkHigh;
+  static const Color surfaceContainerHighest = inkHigher;
+  static const Color surfaceVariant = inkHigh;
 
-  // ── Tertiary ──
-  static const Color tertiary = Color(0xFFFFFFFF);
-  static const Color onTertiary = Color(0xFF1000A9);
-  static const Color tertiaryContainer = Color(0xFFE1E0FF);
-  static const Color onTertiaryContainer = Color(0xFF4F51DD);
-  static const Color tertiaryFixed = Color(0xFFE1E0FF);
-  static const Color tertiaryFixedDim = Color(0xFFC0C1FF);
+  static const Color onSurface = bone;
+  static const Color onSurfaceVariant = boneDim;
+  static const Color inverseSurface = bone;
+  static const Color inverseOnSurface = ink;
 
-  // ── Error ──
-  static const Color error = Color(0xFFFFB4AB);
-  static const Color onError = Color(0xFF690005);
-  static const Color errorContainer = Color(0xFF93000A);
-  static const Color onErrorContainer = Color(0xFFFFDAD6);
+  static const Color primary = bone;
+  static const Color onPrimary = ink;
+  static const Color primaryContainer = inkHigh;
+  static const Color onPrimaryContainer = bone;
+  static const Color inversePrimary = ink;
 
-  // ── Outline ──
-  static const Color outline = Color(0xFF8E9192);
-  static const Color outlineVariant = Color(0xFF444748);
+  /// The accent. Historically "secondary" was the app's highlight colour.
+  static const Color secondary = veto;
+  static const Color onSecondary = ink;
+  static const Color secondaryContainer = vetoDeep;
+  static const Color onSecondaryContainer = bone;
+  static const Color secondaryFixedDim = veto;
 
-  // ── Atmospheric orbs ──
-  static const Color orbIndigo = Color(0xFF4F46E5);
-  static const Color orbFuchsia = Color(0xFFD946EF);
+  static const Color tertiary = lilac;
+  static const Color onTertiary = ink;
+  static const Color tertiaryContainer = lilacWash;
+  static const Color onTertiaryContainer = lilac;
 
-  // ── Glass surfaces ──
-  static const Color glassWhite5 = Color(0x0DFFFFFF);   // 5% white
-  static const Color glassWhite10 = Color(0x1AFFFFFF);  // 10% white
-  static const Color glassWhite15 = Color(0x26FFFFFF);  // 15% white
-  static const Color glassWhite20 = Color(0x33FFFFFF);  // 20% white
-  static const Color glassBorder = Color(0x1AFFFFFF);   // 10% white border
-  static const Color glassInnerGlow = Color(0x26FFFFFF); // 15% white inset
+  static const Color error = veto;
+  static const Color onError = ink;
+  static const Color errorContainer = vetoWash;
+  static const Color onErrorContainer = veto;
 
-  // ── Functional ──
-  static const Color emeraldActive = Color(0xCC10B981); // emerald-500 @ 80%
-  static const Color fuchsiaTag = Color(0x33D946EF);    // fuchsia @ 20%
-  static const Color fuchsiaTagText = Color(0xFFF0ABFC);
-  static const Color emeraldTag = Color(0x1A10B981);
-  static const Color emeraldTagText = Color(0xFF6EE7B7);
+  static const Color outline = boneFaint;
+  static const Color outlineVariant = rule;
+
+  static const Color orbIndigo = lilac;
+  static const Color orbFuchsia = amber;
+
+  static const Color glassWhite5 = inkRaised;
+  static const Color glassWhite10 = inkHigh;
+  static const Color glassWhite15 = inkHigher;
+  static const Color glassWhite20 = ruleStrong;
+  static const Color glassBorder = rule;
+  static const Color glassInnerGlow = Color(0x00000000);
+
+  static const Color emeraldActive = veto;
+  static const Color fuchsiaTag = amberWash;
+  static const Color fuchsiaTagText = amber;
+  static const Color emeraldTag = vetoWash;
+  static const Color emeraldTagText = veto;
+
+  /// Bottom-sheet paper.
+  static const Color sheet = Color(0xFF12100E);
 }

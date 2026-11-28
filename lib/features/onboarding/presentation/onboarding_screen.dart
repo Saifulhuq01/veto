@@ -1,13 +1,15 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_panel.dart';
-import '../../../core/widgets/glass_button.dart';
-import '../../../core/widgets/ambient_background.dart';
+import '../../../core/widgets/veto_card.dart';
+import '../../../core/widgets/veto_button.dart';
+import '../../../core/widgets/veto_sheet.dart';
+import '../../../core/widgets/veto_stamp.dart';
+import '../../../core/widgets/paper_background.dart';
 import '../../../bridge/veto_method_channel.dart';
 import '../providers/onboarding_provider.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 /// Full-screen glassmorphic onboarding experience — 4-step PageView.
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -64,7 +66,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          const Positioned.fill(child: AmbientBackground()),
+          const Positioned.fill(child: PaperBackground()),
           SafeArea(
             child: Column(
               children: [
@@ -126,13 +128,10 @@ class _DotIndicator extends StatelessWidget {
         return AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           margin: const EdgeInsets.symmetric(horizontal: 4),
-          width: isActive ? 28 : 8,
-          height: 8,
+          width: isActive ? 36 : 14,
+          height: 3,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            color: isActive
-                ? VetoColors.secondary
-                : Colors.white.withValues(alpha: 0.2),
+            color: i <= currentStep ? VetoColors.veto : VetoColors.ruleStrong,
           ),
         );
       }),
@@ -147,77 +146,58 @@ class _WelcomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const head = TextStyle(
+      fontFamily: 'BigShoulders',
+      fontSize: 84,
+      height: 0.9,
+      fontWeight: FontWeight.w900,
+      color: VetoColors.bone,
+    );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 28),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Animated logo/icon
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const RadialGradient(
-                colors: [
-                  VetoColors.secondary,
-                  VetoColors.orbIndigo,
-                ],
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Expanded(
+                child: SectionLabel('Veto — focus, enforced', index: 0),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: VetoColors.secondary.withValues(alpha: 0.4),
-                  blurRadius: 48,
-                  spreadRadius: 8,
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.shield_outlined,
-              size: 56,
-              color: Colors.white,
-            ),
-          ).animate().scale(
-                duration: 600.ms,
-                curve: Curves.elasticOut,
+              const SizedBox(width: 12),
+              const StampSlam(
+                delay: Duration(milliseconds: 700),
+                child: VetoStamp(size: 96, rimText: 'FOCUS · ENFORCED · FOCUS · ENFORCED · '),
               ),
-          const SizedBox(height: 48),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text('Say', style: head)
+              .animate().fadeIn(duration: 350.ms).slideY(begin: 0.25, end: 0, curve: Curves.easeOutCubic),
+          const Text('no', style: TextStyle(
+            fontFamily: 'BigShoulders',
+            fontSize: 84,
+            height: 0.9,
+            fontWeight: FontWeight.w900,
+            color: VetoColors.veto,
+          )).animate().fadeIn(delay: 120.ms, duration: 350.ms).slideY(begin: 0.25, end: 0, curve: Curves.easeOutCubic),
+          const Text('to the scroll.', style: head)
+              .animate().fadeIn(delay: 240.ms, duration: 350.ms).slideY(begin: 0.25, end: 0, curve: Curves.easeOutCubic),
+          const SizedBox(height: 24),
           const Text(
-            'Welcome to Veto',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
-            ),
-          )
-              .animate()
-              .fadeIn(delay: 200.ms, duration: 500.ms)
-              .slideY(begin: 0.3, end: 0),
-          const SizedBox(height: 16),
-          Text(
-            'Your personal focus shield.\nBlock distractions at the system level,\nprotect your deep work, and build streaks.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.white.withValues(alpha: 0.7),
-              height: 1.5,
-            ),
-          )
-              .animate()
-              .fadeIn(delay: 400.ms, duration: 500.ms)
-              .slideY(begin: 0.3, end: 0),
-          const SizedBox(height: 56),
-          GlassButton(
-            label: 'Get Started',
-            icon: Icons.arrow_forward,
+            'Lock distracting apps for a session, cap the ones you overuse, and cut Shorts and Reels out of the apps you keep. Everything stays on your phone.',
+            style: TextStyle(fontSize: 16, height: 1.5, color: VetoColors.boneDim),
+          ).animate().fadeIn(delay: 420.ms, duration: 400.ms),
+          const Spacer(),
+          VetoButton(
+            label: 'Set up Veto',
+            icon: VetoGlyphs.arrowRight,
+            color: VetoColors.veto,
             onPressed: onNext,
             isExpanded: true,
-          )
-              .animate()
-              .fadeIn(delay: 600.ms, duration: 400.ms)
-              .slideY(begin: 0.5, end: 0),
+          ).animate().fadeIn(delay: 600.ms, duration: 400.ms).slideY(begin: 0.4, end: 0),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -230,11 +210,11 @@ class _ProfileSetupPage extends ConsumerWidget {
   final VoidCallback onNext;
 
   static const _profiles = [
-    _ProfileOption('Deep Work', Icons.laptop_mac, '45 min', 'deep_work'),
-    _ProfileOption('Gym Focus', Icons.fitness_center, '60 min', 'gym'),
-    _ProfileOption('Study', Icons.menu_book, '30 min', 'study'),
+    _ProfileOption('Deep Work', VetoGlyphs.laptop, '45 min', 'deep_work'),
+    _ProfileOption('Gym Focus', VetoGlyphs.dumbbell, '60 min', 'gym'),
+    _ProfileOption('Study', VetoGlyphs.book, '30 min', 'study'),
     _ProfileOption(
-        'Night Wind-Down', Icons.nightlight_round, '20 min', 'night'),
+        'Night Wind-Down', VetoGlyphs.moon, '20 min', 'night'),
   ];
 
   @override
@@ -244,22 +224,22 @@ class _ProfileSetupPage extends ConsumerWidget {
       child: Column(
         children: [
           const SizedBox(height: 32),
-          const Icon(Icons.dashboard_customize,
-              color: VetoColors.secondary, size: 48),
+          const SheetEmblem(icon: VetoGlyphs.grid),
           const SizedBox(height: 16),
           const Text(
-            'Pick Your Focus Style',
+            'Your focus profiles',
             style: TextStyle(
-                fontSize: 24,
+                fontFamily: 'BigShoulders',
+                fontSize: 31,
                 fontWeight: FontWeight.w800,
-                color: Colors.white),
+                color: VetoColors.bone),
           ),
           const SizedBox(height: 8),
           Text(
-            'Choose a default profile. You can customize later.',
+            'Veto starts you with four. Tap a profile on the Focus screen to use it, or add your own.',
             style: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6)),
+                color: VetoColors.bone.withValues(alpha: 0.6)),
           ),
           const SizedBox(height: 32),
           Expanded(
@@ -268,7 +248,7 @@ class _ProfileSetupPage extends ConsumerWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, i) {
                 final p = _profiles[i];
-                return GlassPanel(
+                return VetoCard(
                   borderRadius: 16,
                   blurSigma: 24,
                   fillOpacity: 0.06,
@@ -296,18 +276,16 @@ class _ProfileSetupPage extends ConsumerWidget {
                                 style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.white)),
+                                    color: VetoColors.bone)),
                             const SizedBox(height: 2),
                             Text(p.duration,
                                 style: TextStyle(
                                     fontSize: 12,
-                                    color: Colors.white
+                                    color: VetoColors.bone
                                         .withValues(alpha: 0.5))),
                           ],
                         ),
                       ),
-                      const Icon(Icons.check_circle_outline,
-                          color: VetoColors.secondary, size: 24),
                     ],
                   ),
                 )
@@ -318,9 +296,9 @@ class _ProfileSetupPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 16),
-          GlassButton(
+          VetoButton(
             label: 'Continue',
-            icon: Icons.arrow_forward,
+            icon: VetoGlyphs.arrowRight,
             onPressed: onNext,
             isExpanded: true,
           ),
@@ -359,21 +337,22 @@ class _AppSelectionPage extends ConsumerWidget {
       child: Column(
         children: [
           const SizedBox(height: 32),
-          const Icon(Icons.block, color: VetoColors.error, size: 48),
+          const Icon(VetoGlyphs.veto, color: VetoColors.error, size: 48),
           const SizedBox(height: 16),
           const Text(
             'Block Distractions',
             style: TextStyle(
-                fontSize: 24,
+                fontFamily: 'BigShoulders',
+                fontSize: 31,
                 fontWeight: FontWeight.w800,
-                color: Colors.white),
+                color: VetoColors.bone),
           ),
           const SizedBox(height: 8),
           Text(
             'Select apps to block during focus sessions.',
             style: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6)),
+                color: VetoColors.bone.withValues(alpha: 0.6)),
           ),
           const SizedBox(height: 24),
           if (isLoading)
@@ -388,7 +367,7 @@ class _AppSelectionPage extends ConsumerWidget {
               child: ListView.separated(
                 itemCount: installedApps.length,
                 separatorBuilder: (_, __) => Divider(
-                    color: Colors.white.withValues(alpha: 0.05),
+                    color: VetoColors.bone.withValues(alpha: 0.05),
                     height: 1),
                 itemBuilder: (context, i) {
                   final app = installedApps[i];
@@ -411,11 +390,11 @@ class _AppSelectionPage extends ConsumerWidget {
                       ),
                       child: Icon(
                         isSelected
-                            ? Icons.block
-                            : Icons.android,
+                            ? VetoGlyphs.veto
+                            : VetoGlyphs.phone,
                         color: isSelected
                             ? VetoColors.error
-                            : Colors.white38,
+                            : VetoColors.bone38,
                         size: 18,
                       ),
                     ),
@@ -423,7 +402,7 @@ class _AppSelectionPage extends ConsumerWidget {
                       name,
                       style: TextStyle(
                         fontSize: 14,
-                        color: isSelected ? Colors.white : Colors.white70,
+                        color: isSelected ? VetoColors.bone : VetoColors.bone70,
                         fontWeight:
                             isSelected ? FontWeight.w600 : FontWeight.normal,
                       ),
@@ -432,16 +411,16 @@ class _AppSelectionPage extends ConsumerWidget {
                       pkg,
                       style: TextStyle(
                         fontSize: 10,
-                        color: Colors.white.withValues(alpha: 0.3),
+                        color: VetoColors.bone.withValues(alpha: 0.3),
                       ),
                     ),
                     trailing: Icon(
                       isSelected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
+                          ? VetoGlyphs.checkCircle
+                          : VetoGlyphs.ring,
                       color: isSelected
                           ? VetoColors.error
-                          : Colors.white24,
+                          : VetoColors.bone24,
                       size: 22,
                     ),
                     onTap: () => ref
@@ -452,9 +431,9 @@ class _AppSelectionPage extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 16),
-          GlassButton(
+          VetoButton(
             label: selected.isEmpty ? 'Skip for Now' : 'Continue (${selected.length} selected)',
-            icon: Icons.arrow_forward,
+            icon: VetoGlyphs.arrowRight,
             onPressed: onNext,
             isExpanded: true,
           ),
@@ -479,15 +458,15 @@ class _PermissionsPage extends ConsumerWidget {
       child: Column(
         children: [
           const SizedBox(height: 32),
-          const Icon(Icons.verified_user,
-              color: VetoColors.secondary, size: 48),
+          const SheetEmblem(icon: VetoGlyphs.shield),
           const SizedBox(height: 16),
           const Text(
             'Grant Permissions',
             style: TextStyle(
-                fontSize: 24,
+                fontFamily: 'BigShoulders',
+                fontSize: 31,
                 fontWeight: FontWeight.w800,
-                color: Colors.white),
+                color: VetoColors.bone),
           ),
           const SizedBox(height: 8),
           Text(
@@ -495,12 +474,12 @@ class _PermissionsPage extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: VetoColors.bone.withValues(alpha: 0.6),
                 height: 1.4),
           ),
           const SizedBox(height: 32),
           _PermissionTile(
-            icon: Icons.accessibility_new,
+            icon: VetoGlyphs.person,
             title: 'Accessibility Service',
             subtitle: 'Detects and blocks distracting app sections',
             isGranted: state.isAccessibilityEnabled,
@@ -512,7 +491,7 @@ class _PermissionsPage extends ConsumerWidget {
           ).animate().fadeIn(delay: 100.ms, duration: 300.ms),
           const SizedBox(height: 12),
           _PermissionTile(
-            icon: Icons.query_stats,
+            icon: VetoGlyphs.stats,
             title: 'Usage Stats Access',
             subtitle: 'Monitors app usage to enforce daily limits',
             isGranted: state.isUsageStatsEnabled,
@@ -524,7 +503,7 @@ class _PermissionsPage extends ConsumerWidget {
           ).animate().fadeIn(delay: 200.ms, duration: 300.ms),
           const SizedBox(height: 12),
           _PermissionTile(
-            icon: Icons.layers,
+            icon: VetoGlyphs.layers,
             title: 'Display Over Other Apps',
             subtitle: 'Shows block overlay when a distraction opens',
             isGranted: state.isOverlayEnabled,
@@ -539,16 +518,16 @@ class _PermissionsPage extends ConsumerWidget {
           TextButton.icon(
             onPressed: () =>
                 ref.read(onboardingProvider.notifier).refreshPermissions(),
-            icon: const Icon(Icons.refresh, size: 18),
+            icon: const Icon(VetoGlyphs.refresh, size: 18),
             label: const Text('Refresh Permission Status'),
             style: TextButton.styleFrom(
-              foregroundColor: Colors.white.withValues(alpha: 0.6),
+              foregroundColor: VetoColors.bone.withValues(alpha: 0.6),
             ),
           ),
           const SizedBox(height: 12),
-          GlassButton(
+          VetoButton(
             label: 'Launch Veto',
-            icon: Icons.rocket_launch,
+            icon: VetoGlyphs.bolt,
             onPressed: onComplete,
             isExpanded: true,
             color: state.allPermissionsGranted ? null : null,
@@ -579,7 +558,7 @@ class _PermissionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: isGranted ? null : onTap,
-      child: GlassPanel(
+      child: VetoCard(
         borderRadius: 16,
         blurSigma: 24,
         fillOpacity: isGranted ? 0.15 : 0.04,
@@ -596,11 +575,11 @@ class _PermissionTile extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: isGranted
                     ? VetoColors.secondary.withValues(alpha: 0.25)
-                    : Colors.amber.withValues(alpha: 0.1),
+                    : VetoColors.amber.withValues(alpha: 0.1),
               ),
               child: Icon(
                 icon,
-                color: isGranted ? VetoColors.secondary : Colors.amber,
+                color: isGranted ? VetoColors.secondary : VetoColors.amber,
                 size: 22,
               ),
             ),
@@ -613,18 +592,18 @@ class _PermissionTile extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white)),
+                          color: VetoColors.bone)),
                   const SizedBox(height: 2),
                   Text(subtitle,
                       style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.5))),
+                          color: VetoColors.bone.withValues(alpha: 0.5))),
                 ],
               ),
             ),
             Icon(
-              isGranted ? Icons.check_circle : Icons.arrow_forward_ios,
-              color: isGranted ? VetoColors.secondary : Colors.white30,
+              isGranted ? VetoGlyphs.checkCircle : VetoGlyphs.chevronRight,
+              color: isGranted ? VetoColors.secondary : VetoColors.bone30,
               size: isGranted ? 24 : 16,
             ),
           ],

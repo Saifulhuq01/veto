@@ -1,11 +1,11 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_panel.dart';
-import '../../../core/widgets/glass_button.dart';
-import '../../../core/widgets/glass_toggle.dart';
+import '../../../core/widgets/veto_card.dart';
+import '../../../core/widgets/veto_button.dart';
+import '../../../core/widgets/veto_toggle.dart';
 import '../providers/bedtime_provider.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 /// Bedtime settings panel — configure scheduled screen blocking for sleep.
 class BedtimeSettingsPanel extends ConsumerWidget {
@@ -15,8 +15,9 @@ class BedtimeSettingsPanel extends ConsumerWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => const BedtimeSettingsPanel(),
     );
   }
@@ -25,11 +26,9 @@ class BedtimeSettingsPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bedtime = ref.watch(bedtimeProvider);
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         decoration: const BoxDecoration(
-          color: Color(0xFA05050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -46,7 +45,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                 width: 48,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: VetoColors.bone.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -55,17 +54,18 @@ class BedtimeSettingsPanel extends ConsumerWidget {
 
             // Header
             const Center(
-              child: Icon(Icons.bedtime, color: VetoColors.orbIndigo, size: 40),
+              child: Icon(VetoGlyphs.moon, color: VetoColors.orbIndigo, size: 40),
             ),
             const SizedBox(height: 12),
             const Text(
               'BEDTIME MODE',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 18,
+                fontFamily: 'BigShoulders',
+                fontSize: 23,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: 2.0,
+                color: VetoColors.bone,
+                letterSpacing: 0.6,
               ),
             ),
             const SizedBox(height: 8),
@@ -74,14 +74,14 @@ class BedtimeSettingsPanel extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.5),
+                color: VetoColors.bone.withValues(alpha: 0.5),
                 height: 1.4,
               ),
             ),
             const SizedBox(height: 24),
 
             // Enable toggle
-            GlassPanel(
+            VetoCard(
               borderRadius: 14,
               blurSigma: 16,
               fillOpacity: bedtime.isEnabled ? 0.08 : 0.04,
@@ -91,7 +91,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  const Icon(Icons.power_settings_new,
+                  const Icon(VetoGlyphs.power,
                       color: VetoColors.orbIndigo, size: 22),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -100,11 +100,11 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: VetoColors.bone,
                       ),
                     ),
                   ),
-                  GlassToggle(
+                  VetoToggle(
                     value: bedtime.isEnabled,
                     onChanged: (val) =>
                         ref.read(bedtimeProvider.notifier).setEnabled(val),
@@ -121,7 +121,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                   child: _TimePickerTile(
                     label: 'START',
                     time: bedtime.startTimeDisplay,
-                    icon: Icons.nightlight_round,
+                    icon: VetoGlyphs.moon,
                     onTap: () async {
                       final picked = await showTimePicker(
                         context: context,
@@ -141,7 +141,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                   child: _TimePickerTile(
                     label: 'END',
                     time: bedtime.endTimeDisplay,
-                    icon: Icons.wb_sunny,
+                    icon: VetoGlyphs.sun,
                     onTap: () async {
                       final picked = await showTimePicker(
                         context: context,
@@ -161,7 +161,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
             const SizedBox(height: 16),
 
             // DND toggle
-            GlassPanel(
+            VetoCard(
               borderRadius: 14,
               blurSigma: 16,
               fillOpacity: 0.04,
@@ -169,17 +169,17 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                   horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(Icons.do_not_disturb_on,
-                      color: Colors.white54, size: 18),
+                  const Icon(VetoGlyphs.minusCircle,
+                      color: VetoColors.bone54, size: 18),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
                       'Enable DND during bedtime',
                       style: TextStyle(
-                          color: Colors.white70, fontSize: 13),
+                          color: VetoColors.bone70, fontSize: 13),
                     ),
                   ),
-                  GlassToggle(
+                  VetoToggle(
                     value: bedtime.enableDnd,
                     onChanged: (val) =>
                         ref.read(bedtimeProvider.notifier).setDnd(val),
@@ -191,7 +191,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
 
             // Status indicator
             if (bedtime.isEnabled)
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: bedtime.isCurrentlyActive ? 0.1 : 0.04,
@@ -204,11 +204,11 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                   children: [
                     Icon(
                       bedtime.isCurrentlyActive
-                          ? Icons.check_circle
-                          : Icons.schedule,
+                          ? VetoGlyphs.checkCircle
+                          : VetoGlyphs.clock,
                       color: bedtime.isCurrentlyActive
                           ? VetoColors.orbIndigo
-                          : Colors.white38,
+                          : VetoColors.bone38,
                       size: 18,
                     ),
                     const SizedBox(width: 8),
@@ -220,7 +220,7 @@ class BedtimeSettingsPanel extends ConsumerWidget {
                         fontSize: 13,
                         color: bedtime.isCurrentlyActive
                             ? VetoColors.orbIndigo
-                            : Colors.white54,
+                            : VetoColors.bone54,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -229,16 +229,15 @@ class BedtimeSettingsPanel extends ConsumerWidget {
               ),
             const SizedBox(height: 20),
 
-            GlassButton(
+            VetoButton(
               label: 'Done',
-              variant: GlassButtonVariant.secondary,
+              variant: VetoButtonVariant.secondary,
               onPressed: () => Navigator.pop(context),
               isExpanded: true,
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -259,7 +258,7 @@ class _TimePickerTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: GlassPanel(
+      child: VetoCard(
         borderRadius: 14,
         blurSigma: 16,
         fillOpacity: 0.04,
@@ -271,8 +270,9 @@ class _TimePickerTile extends StatelessWidget {
             Text(
               label,
               style: const TextStyle(
+                fontFamily: 'PlexMono',
                 fontSize: 9,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
                 color: VetoColors.onSurfaceVariant,
                 letterSpacing: 1.5,
               ),
@@ -281,9 +281,10 @@ class _TimePickerTile extends StatelessWidget {
             Text(
               time,
               style: const TextStyle(
-                fontSize: 22,
+                fontFamily: 'BigShoulders',
+                fontSize: 29,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
+                color: VetoColors.bone,
               ),
             ),
           ],

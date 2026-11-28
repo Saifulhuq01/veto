@@ -27,8 +27,8 @@ class VetoWidgetProvider : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.veto_widget_layout)
 
         // 1. Read current lockdown state from SharedPreferences (from "veto_rules" file)
-        val prefs = context.getSharedPreferences("veto_rules", Context.MODE_PRIVATE)
-        val isLockdownActive = prefs.getBoolean("is_lockdown_active", false)
+        // (honours the session end time, so a stale flag never shows "Locked")
+        val isLockdownActive = VetoRulesEngine(context).isLockdownActive()
 
         // 2. Read lockdown end time from FlutterSharedPreferences
         val flutterPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
@@ -49,7 +49,7 @@ class VetoWidgetProvider : AppWidgetProvider() {
         // 4. Update status indicator & action button
         if (isLockdownActive) {
             views.setImageViewResource(R.id.widget_status_dot, R.drawable.widget_status_active_dot)
-            views.setTextViewText(R.id.widget_status_text, "Active")
+            views.setTextViewText(R.id.widget_status_text, "Locked")
             
             // Format end time if available and in the future
             val endText = if (endEpoch > System.currentTimeMillis()) {
@@ -64,17 +64,17 @@ class VetoWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_button, endText)
             views.setInt(R.id.widget_button, "setBackgroundResource", R.drawable.widget_button_active_background)
-            views.setTextColor(R.id.widget_button, android.graphics.Color.parseColor("#4EDEA3"))
+            views.setTextColor(R.id.widget_button, android.graphics.Color.parseColor("#FF4D2E"))
             
             // Clicking button also opens dashboard when active
             views.setOnClickPendingIntent(R.id.widget_button, openAppPendingIntent)
         } else {
             views.setImageViewResource(R.id.widget_status_dot, R.drawable.widget_status_inactive_dot)
-            views.setTextViewText(R.id.widget_status_text, "Inactive")
+            views.setTextViewText(R.id.widget_status_text, "Ready")
             
-            views.setTextViewText(R.id.widget_button, "Engage Lockdown")
+            views.setTextViewText(R.id.widget_button, "Engage lockdown")
             views.setInt(R.id.widget_button, "setBackgroundResource", R.drawable.widget_button_background)
-            views.setTextColor(R.id.widget_button, android.graphics.Color.parseColor("#05050A"))
+            views.setTextColor(R.id.widget_button, android.graphics.Color.parseColor("#0C0B0A"))
 
             // Setup pending intent to trigger lockdown click by launching MainActivity
             val engageIntent = Intent(context, MainActivity::class.java).apply {

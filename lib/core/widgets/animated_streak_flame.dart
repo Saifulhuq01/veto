@@ -1,7 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:rive/rive.dart' hide RadialGradient;
+import '../../core/theme/veto_colors.dart';
 
 /// Animated custom-drawn Pomodoro streak flame widget.
 /// Integrates a high-performance GPU Rive animation file with a CustomPaint fallback:
@@ -25,9 +24,6 @@ class AnimatedStreakFlame extends StatefulWidget {
 class _AnimatedStreakFlameState extends State<AnimatedStreakFlame>
     with SingleTickerProviderStateMixin {
   late final AnimationController _fallbackController;
-  SMINumber? _levelInput;
-  bool _useRive = false;
-  bool _checkedAsset = false;
 
   @override
   void initState() {
@@ -36,39 +32,14 @@ class _AnimatedStreakFlameState extends State<AnimatedStreakFlame>
       vsync: this,
       duration: _getDuration(widget.streakCount),
     )..repeat();
-    _checkRiveAsset();
-  }
-
-  Future<void> _checkRiveAsset() async {
-    try {
-      // Check if the asset exists in the bundle
-      await rootBundle.load('assets/animations/streak_flame.riv');
-      if (mounted) {
-        setState(() {
-          _useRive = true;
-          _checkedAsset = true;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _useRive = false;
-          _checkedAsset = true;
-        });
-      }
-    }
   }
 
   @override
   void didUpdateWidget(covariant AnimatedStreakFlame oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_useRive) {
-      _updateRiveLevel();
-    } else {
-      if (_getLevel(oldWidget.streakCount) != _getLevel(widget.streakCount)) {
-        _fallbackController.duration = _getDuration(widget.streakCount);
-        _fallbackController.repeat();
-      }
+    if (_getLevel(oldWidget.streakCount) != _getLevel(widget.streakCount)) {
+      _fallbackController.duration = _getDuration(widget.streakCount);
+      _fallbackController.repeat();
     }
   }
 
@@ -100,43 +71,8 @@ class _AnimatedStreakFlameState extends State<AnimatedStreakFlame>
     }
   }
 
-  void _onRiveInit(Artboard artboard) {
-    final controller = StateMachineController.fromArtboard(artboard, 'FlameStateMachine');
-    if (controller != null) {
-      artboard.addController(controller);
-      _levelInput = controller.findInput<double>('level') as SMINumber?;
-      _updateRiveLevel();
-    }
-  }
-
-  void _updateRiveLevel() {
-    if (_levelInput != null) {
-      final level = _getLevel(widget.streakCount).toDouble();
-      _levelInput!.value = level;
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    if (!_checkedAsset) {
-      return SizedBox(width: widget.size, height: widget.size * 1.25);
-    }
-
-    if (_useRive) {
-      return SizedBox(
-        width: widget.size,
-        height: widget.size * 1.25,
-        child: RiveAnimation.asset(
-          'assets/animations/streak_flame.riv',
-          fit: BoxFit.contain,
-          stateMachines: const ['FlameStateMachine'],
-          onInit: _onRiveInit,
-        ),
-      );
-    }
-
-    return _buildFallbackFlame();
-  }
+  Widget build(BuildContext context) => _buildFallbackFlame();
 
   Widget _buildFallbackFlame() {
     return AnimatedBuilder(
@@ -265,24 +201,24 @@ class _FlamePainter extends CustomPainter {
         paintOuter = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.orange.withValues(alpha: 0.4),
-              Colors.redAccent.withValues(alpha: 0.05),
+              VetoColors.amber.withValues(alpha: 0.4),
+              VetoColors.veto.withValues(alpha: 0.05),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.42))
           ..style = PaintingStyle.fill;
         paintMiddle = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.deepOrange.withValues(alpha: 0.6),
-              Colors.orange.withValues(alpha: 0.05),
+              VetoColors.veto.withValues(alpha: 0.6),
+              VetoColors.amber.withValues(alpha: 0.05),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.28))
           ..style = PaintingStyle.fill;
         paintInner = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.yellowAccent.withValues(alpha: 0.8),
-              Colors.amber.withValues(alpha: 0.1),
+              VetoColors.amber.withValues(alpha: 0.8),
+              VetoColors.amber.withValues(alpha: 0.1),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.15))
           ..style = PaintingStyle.fill;
@@ -291,24 +227,24 @@ class _FlamePainter extends CustomPainter {
         paintOuter = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.deepOrange.withValues(alpha: 0.85),
-              Colors.redAccent.withValues(alpha: 0.1),
+              VetoColors.veto.withValues(alpha: 0.85),
+              VetoColors.veto.withValues(alpha: 0.1),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.5))
           ..style = PaintingStyle.fill;
         paintMiddle = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.orangeAccent.withValues(alpha: 0.95),
-              Colors.orange.withValues(alpha: 0.15),
+              VetoColors.amber.withValues(alpha: 0.95),
+              VetoColors.amber.withValues(alpha: 0.15),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.35))
           ..style = PaintingStyle.fill;
         paintInner = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.white,
-              Colors.amber.withValues(alpha: 0.4),
+              VetoColors.bone,
+              VetoColors.amber.withValues(alpha: 0.4),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.2))
           ..style = PaintingStyle.fill;
@@ -317,24 +253,24 @@ class _FlamePainter extends CustomPainter {
         paintOuter = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.blue.withValues(alpha: 0.85),
-              Colors.cyanAccent.withValues(alpha: 0.1),
+              VetoColors.lilac.withValues(alpha: 0.85),
+              VetoColors.sage.withValues(alpha: 0.1),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.5))
           ..style = PaintingStyle.fill;
         paintMiddle = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.cyan.withValues(alpha: 0.95),
-              Colors.teal.withValues(alpha: 0.15),
+              VetoColors.sage.withValues(alpha: 0.95),
+              VetoColors.sage.withValues(alpha: 0.15),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.35))
           ..style = PaintingStyle.fill;
         paintInner = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.white,
-              Colors.cyanAccent.withValues(alpha: 0.4),
+              VetoColors.bone,
+              VetoColors.sage.withValues(alpha: 0.4),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.2))
           ..style = PaintingStyle.fill;
@@ -344,24 +280,24 @@ class _FlamePainter extends CustomPainter {
         paintOuter = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.purple.withValues(alpha: 0.85),
-              Colors.deepPurpleAccent.withValues(alpha: 0.1),
+              VetoColors.lilac.withValues(alpha: 0.85),
+              VetoColors.lilac.withValues(alpha: 0.1),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.5))
           ..style = PaintingStyle.fill;
         paintMiddle = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.pinkAccent.withValues(alpha: 0.95),
-              Colors.amber.withValues(alpha: 0.15),
+              VetoColors.lilac.withValues(alpha: 0.95),
+              VetoColors.amber.withValues(alpha: 0.15),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.35))
           ..style = PaintingStyle.fill;
         paintInner = Paint()
           ..shader = RadialGradient(
             colors: [
-              Colors.white,
-              Colors.amberAccent.withValues(alpha: 0.4),
+              VetoColors.bone,
+              VetoColors.amber.withValues(alpha: 0.4),
             ],
           ).createShader(Rect.fromCircle(center: gradCenter, radius: width * 0.2))
           ..style = PaintingStyle.fill;
@@ -403,25 +339,25 @@ class _FlamePainter extends CustomPainter {
         px = width * 0.5 + sin(pVal * 2 * pi + i) * (width * 0.1);
         py = height * (0.8 - pVal * 0.3);
         pRadius = width * 0.05 * (1.0 - pVal);
-        pColor = Colors.orangeAccent.withValues(alpha: 0.5 * (1.0 - pVal));
+        pColor = VetoColors.amber.withValues(alpha: 0.5 * (1.0 - pVal));
       } else if (level == 1) {
         // Ignited particle (amber spark)
         px = width * 0.5 + sin(pVal * 2 * pi + i) * (width * 0.2);
         py = height * (0.65 - pVal * 0.65);
         pRadius = width * 0.08 * (1.0 - pVal);
-        pColor = Colors.amberAccent.withValues(alpha: 1.0 - pVal);
+        pColor = VetoColors.amber.withValues(alpha: 1.0 - pVal);
       } else if (level == 2) {
         // Blazing particle (cyan spark rising faster)
         px = width * 0.5 + sin(pVal * 3 * pi + i) * (width * 0.25);
         py = height * (0.7 - pVal * 0.7);
         pRadius = width * 0.09 * (1.0 - pVal);
-        pColor = Colors.cyanAccent.withValues(alpha: 1.0 - pVal);
+        pColor = VetoColors.sage.withValues(alpha: 1.0 - pVal);
       } else {
         // Supernova particle (magenta/yellow fast spark)
         px = width * 0.5 + sin(pVal * 4 * pi + i) * (width * 0.3);
         py = height * (0.75 - pVal * 0.75);
         pRadius = width * 0.1 * (1.0 - pVal);
-        pColor = (i % 2 == 0 ? Colors.pinkAccent : Colors.amberAccent)
+        pColor = (i % 2 == 0 ? VetoColors.lilac : VetoColors.amber)
             .withValues(alpha: 1.0 - pVal);
       }
 

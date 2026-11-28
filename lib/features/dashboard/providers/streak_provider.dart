@@ -47,8 +47,25 @@ class StreakNotifier extends StateNotifier<StreakState> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
-    final count = prefs.getInt('veto_streak_count') ?? 0;
+    var count = prefs.getInt('veto_streak_count') ?? 0;
     final date = prefs.getString('veto_last_focus_date') ?? '';
+    // A streak survives only if the last session was today or yesterday —
+    // otherwise show it as broken now instead of at the next session.
+    if (date.isNotEmpty && count > 0) {
+      final last = DateTime.tryParse(date);
+      final today = DateTime.parse(_formatDate(DateTime.now()));
+      if (last != null && today.difference(last).inDays > 1) {
+        count = 0;
+        await prefs.setInt('veto_streak_count', 0);
+      }
+    }
+    // The Mon–Sun history belongs to one week; start fresh each Monday.
+    final thisWeek = _weekKey(DateTime.now());
+    final savedWeek = prefs.getString('veto_focus_history_week');
+    if (savedWeek != thisWeek) {
+      await prefs.remove('veto_focus_history');
+      await prefs.setString('veto_focus_history_week', thisWeek);
+    }
     final historyStr = prefs.getString('veto_focus_history');
     
     Map<String, int> history = Map.from(state.weeklyHistory);
@@ -103,7 +120,12 @@ class StreakNotifier extends StateNotifier<StreakState> {
     final weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final currentDayName = weekdayNames[now.weekday - 1];
     
-    final updatedHistory = Map<String, int>.from(state.weeklyHistory);
+    final thisWeek = _weekKey(now);
+    final sameWeek = prefs.getString('veto_focus_history_week') == thisWeek;
+    final updatedHistory = sameWeek
+        ? Map<String, int>.from(state.weeklyHistory)
+        : {for (final d in weekdayNames) d: 0};
+    await prefs.setString('veto_focus_history_week', thisWeek);
     updatedHistory[currentDayName] = (updatedHistory[currentDayName] ?? 0) + durationMinutes;
 
     state = StreakState(
@@ -122,6 +144,10 @@ class StreakNotifier extends StateNotifier<StreakState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('veto_focus_history', jsonEncode(history));
   }
+
+  /// Date of the Monday that starts [dt]'s week.
+  String _weekKey(DateTime dt) =>
+      _formatDate(DateTime(dt.year, dt.month, dt.day - (dt.weekday - 1)));
 
   String _formatDate(DateTime dt) {
     return "${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}";

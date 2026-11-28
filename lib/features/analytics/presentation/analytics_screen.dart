@@ -1,10 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_panel.dart';
+import '../../../core/widgets/veto_card.dart';
 import '../providers/analytics_provider.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 /// Analytics screen — charts and insights about focus and usage history.
 class AnalyticsScreen extends ConsumerWidget {
@@ -32,15 +32,15 @@ class AnalyticsScreen extends ConsumerWidget {
             Text(
               'Analytics',
               style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                    color: VetoColors.bone,
+                    fontWeight: FontWeight.w900,
                   ),
             ),
             const SizedBox(height: 8),
             Text(
               'Track your focus journey and screen time trends.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: VetoColors.bone.withValues(alpha: 0.6),
                   ),
             ),
             const SizedBox(height: 24),
@@ -50,7 +50,7 @@ class AnalyticsScreen extends ConsumerWidget {
               children: [
                 Expanded(
                   child: _SummaryCard(
-                    icon: Icons.psychology,
+                    icon: VetoGlyphs.target,
                     label: 'Total Focus',
                     value: _formatMinutes(analytics.totalFocusMinutes),
                     color: VetoColors.secondary,
@@ -59,7 +59,7 @@ class AnalyticsScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SummaryCard(
-                    icon: Icons.check_circle_outline,
+                    icon: VetoGlyphs.checkCircle,
                     label: 'Sessions',
                     value: '${analytics.totalSessions}',
                     color: VetoColors.orbIndigo,
@@ -68,7 +68,7 @@ class AnalyticsScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SummaryCard(
-                    icon: Icons.trending_up,
+                    icon: VetoGlyphs.trend,
                     label: 'Avg/Day',
                     value: '${analytics.avgDailyFocus.round()}m',
                     color: VetoColors.orbFuchsia,
@@ -82,14 +82,15 @@ class AnalyticsScreen extends ConsumerWidget {
             const Text(
               'WEEKLY FOCUS',
               style: TextStyle(
+                fontFamily: 'PlexMono',
                 fontSize: 11,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
                 color: VetoColors.onSurfaceVariant,
                 letterSpacing: 1.5,
               ),
             ),
             const SizedBox(height: 12),
-            GlassPanel(
+            VetoCard(
               borderRadius: 18,
               blurSigma: 24,
               fillOpacity: 0.05,
@@ -135,7 +136,7 @@ class AnalyticsScreen extends ConsumerWidget {
                                 child: Text(
                                   dayName,
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.4),
+                                    color: VetoColors.bone.withValues(alpha: 0.4),
                                     fontSize: 10,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -155,7 +156,7 @@ class AnalyticsScreen extends ConsumerWidget {
                             return Text(
                               '${value.round()}m',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.3),
+                                color: VetoColors.bone.withValues(alpha: 0.3),
                                 fontSize: 9,
                               ),
                             );
@@ -172,7 +173,7 @@ class AnalyticsScreen extends ConsumerWidget {
                       drawVerticalLine: false,
                       horizontalInterval: _getMaxY(weekData) / 4,
                       getDrawingHorizontalLine: (value) => FlLine(
-                        color: Colors.white.withValues(alpha: 0.05),
+                        color: VetoColors.bone.withValues(alpha: 0.05),
                         strokeWidth: 1,
                       ),
                     ),
@@ -206,14 +207,15 @@ class AnalyticsScreen extends ConsumerWidget {
             const Text(
               'USAGE vs FOCUS (THIS WEEK)',
               style: TextStyle(
+                fontFamily: 'PlexMono',
                 fontSize: 11,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
                 color: VetoColors.onSurfaceVariant,
                 letterSpacing: 1.5,
               ),
             ),
             const SizedBox(height: 12),
-            GlassPanel(
+            VetoCard(
               borderRadius: 18,
               blurSigma: 24,
               fillOpacity: 0.05,
@@ -228,7 +230,7 @@ class AnalyticsScreen extends ConsumerWidget {
                       horizontalInterval:
                           (_getMaxLineY(weekData)) / 4,
                       getDrawingHorizontalLine: (value) => FlLine(
-                        color: Colors.white.withValues(alpha: 0.05),
+                        color: VetoColors.bone.withValues(alpha: 0.05),
                         strokeWidth: 1,
                       ),
                     ),
@@ -249,7 +251,7 @@ class AnalyticsScreen extends ConsumerWidget {
                                 child: Text(
                                   dayLabels[date.weekday - 1],
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.4),
+                                    color: VetoColors.bone.withValues(alpha: 0.4),
                                     fontSize: 10,
                                   ),
                                 ),
@@ -268,7 +270,7 @@ class AnalyticsScreen extends ConsumerWidget {
                             return Text(
                               '${value.round()}m',
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.3),
+                                color: VetoColors.bone.withValues(alpha: 0.3),
                                 fontSize: 9,
                               ),
                             );
@@ -325,7 +327,7 @@ class AnalyticsScreen extends ConsumerWidget {
                             radius: 3,
                             color: VetoColors.secondary,
                             strokeWidth: 1,
-                            strokeColor: Colors.white,
+                            strokeColor: VetoColors.bone,
                           ),
                         ),
                         belowBarData: BarAreaData(
@@ -356,7 +358,7 @@ class AnalyticsScreen extends ConsumerWidget {
 
             // ── Best Day ──
             if (analytics.bestDayThisWeek != null) ...[
-              GlassPanel(
+              VetoCard(
                 borderRadius: 16,
                 blurSigma: 24,
                 fillOpacity: 0.06,
@@ -373,7 +375,7 @@ class AnalyticsScreen extends ConsumerWidget {
                         color: VetoColors.secondary
                             .withValues(alpha: 0.15),
                       ),
-                      child: const Icon(Icons.emoji_events,
+                      child: const Icon(VetoGlyphs.medal,
                           color: VetoColors.secondary, size: 24),
                     ),
                     const SizedBox(width: 16),
@@ -386,7 +388,7 @@ class AnalyticsScreen extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: VetoColors.bone,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -394,7 +396,7 @@ class AnalyticsScreen extends ConsumerWidget {
                             '${_formatMinutes(analytics.bestDayThisWeek!.focusMinutes)} of deep focus on ${_formatDateLabel(analytics.bestDayThisWeek!.date)}',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.6),
+                              color: VetoColors.bone.withValues(alpha: 0.6),
                             ),
                           ),
                         ],
@@ -462,7 +464,7 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
+    return VetoCard(
       borderRadius: 16,
       blurSigma: 16,
       fillOpacity: 0.05,
@@ -474,7 +476,8 @@ class _SummaryCard extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 20,
+              fontFamily: 'BigShoulders',
+              fontSize: 26,
               fontWeight: FontWeight.w800,
               color: color,
             ),
@@ -484,7 +487,7 @@ class _SummaryCard extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 10,
-              color: Colors.white.withValues(alpha: 0.5),
+              color: VetoColors.bone.withValues(alpha: 0.5),
             ),
           ),
         ],
@@ -513,7 +516,7 @@ class _LegendDot extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 11,
-            color: Colors.white.withValues(alpha: 0.5),
+            color: VetoColors.bone.withValues(alpha: 0.5),
           ),
         ),
       ],

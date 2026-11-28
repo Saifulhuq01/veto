@@ -6,9 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -20,7 +18,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -33,7 +30,7 @@ import android.widget.Toast
  * the entire app.
  *
  * CRITICAL PERFORMANCE CONSTRAINTS:
- * 1. 300ms debounce via Handler.postDelayed — only the LAST event in a
+ * 1. 300ms throttle via Handler.postDelayed — at most one scan per 300ms in a
  *    scroll burst triggers traversal. Without this, CPU would spike to 30%+.
  * 2. Package-level early-return — if no rules target the current package,
  *    zero work is done (< 0.01ms per event).
@@ -50,6 +47,12 @@ class VetoAccessibilityService : AccessibilityService() {
         const val ACTION_RELOAD_RULES = "com.veto.veto.RELOAD_RULES"
         private const val DEBOUNCE_MS = 300L
         private const val COOLDOWN_MS = 2000L // Prevent rapid back-press spam
+        private val INSTAGRAM_REELS_PLAYER_IDS = listOf(
+            "clips_viewer_container",
+            "clips_viewer_view_pager",
+            "root_clips_layout",
+            "reels_viewer",
+        )
     }
 
     private lateinit var rulesEngine: VetoRulesEngine
@@ -101,22 +104,25 @@ class VetoAccessibilityService : AccessibilityService() {
         // 4. Wildcard rules and Deep Blocks
         val targets = cachedRules[packageName]
         if (!targets.isNullOrEmpty()) {
-            if (targets.contains("*")) {
-                // Wildcard app block: only runs if lockdown is active
-                if (rulesEngine.isLockdownActive()) {
-                    Log.d(TAG, "Blocking entire application $packageName immediately due to wildcard rule during active lockdown")
-                    executeBlock("Application Blocked")
-                    return
+            if (targets.contains(VetoRulesEngine.WILDCARD) && rulesEngine.isLockdownActive()) {
+                // Whole-app block: only enforced while a focus lockdown is running
+                Log.d(TAG, "Blocking entire application $packageName during active lockdown")
+                executeBlock("Application Blocked")
+                return
+            }
+            val deepTargets = targets.filter { it != VetoRulesEngine.WILDCARD }
+            if (deepTargets.isNotEmpty() && directivesEnabled) {
+                // Deep block rule: runs whenever directives are enabled (lockdown or not).
+                // Throttle, don't debounce: a playing video fires content-changed
+                // events non-stop, so waiting for a quiet 300 ms would never scan.
+                if (pendingRunnable == null) {
+                    val runnable = Runnable {
+                        pendingRunnable = null
+                        performNodeScan(packageName, deepTargets)
+                    }
+                    pendingRunnable = runnable
+                    handler.postDelayed(runnable, DEBOUNCE_MS)
                 }
-            } else if (directivesEnabled) {
-                // Deep block rule: runs if directives are enabled (even if lockdown is not active)
-                pendingRunnable?.let { handler.removeCallbacks(it) }
-
-                val runnable = Runnable {
-                    performNodeScan(packageName, targets)
-                }
-                pendingRunnable = runnable
-                handler.postDelayed(runnable, DEBOUNCE_MS)
             }
         }
     }
@@ -175,24 +181,24 @@ class VetoAccessibilityService : AccessibilityService() {
                 "com.google.android.youtube:id/reel_container",
                 "com.google.android.youtube:id/shorts_control_container"
             )
-            "com.instagram.android" -> listOf(
-                "com.instagram.android:id/reels_viewer",
-                "com.instagram.android:id/reels_video",
-                "com.instagram.android:id/clips_video",
-                "com.instagram.android:id/instagram_reels_tab"
-            )
+            // Only the full-screen Reels player. Instagram also uses "reels" for
+            // the Stories tray and "clips_tab" for the always-visible tab button.
+            "com.instagram.android" -> INSTAGRAM_REELS_PLAYER_IDS.map { "com.instagram.android:id/$it" }
             else -> emptyList()
         }
 
         // 1. Fast path: search by exact view ID using framework-level search
         for (viewId in targets) {
             val matchingNodes = rootNode.findAccessibilityNodeInfosByViewId(viewId)
-            if (!matchingNodes.isNullOrEmpty()) {
+            // Apps keep off-screen tabs alive (Instagram keeps the Reels pager
+            // attached while you're on Home), so only visible nodes count.
+            if (!matchingNodes.isNullOrEmpty() && matchingNodes.any { it.isVisibleToUser }) {
                 Log.d(TAG, "Blocking triggered by fast view ID match: $viewId")
                 executeBlock(if (packageName == "com.google.android.youtube") "YouTube Shorts" else "Instagram Reels")
                 recycleNodes(matchingNodes)
                 return true
             }
+            recycleNodes(matchingNodes)
         }
 
         // 2. Slow path: safe depth-first search recursive traversal that recycles all child nodes
@@ -203,7 +209,7 @@ class VetoAccessibilityService : AccessibilityService() {
      * Recursively traverses layout nodes, immediately recycling child instances to avoid binder leaks.
      */
     private fun scanTreeRecursively(node: AccessibilityNodeInfo?, packageName: String): Boolean {
-        if (node == null) return false
+        if (node == null || !node.isVisibleToUser) return false
         val viewId = node.viewIdResourceName ?: ""
 
         if (packageName == "com.google.android.youtube") {
@@ -216,10 +222,7 @@ class VetoAccessibilityService : AccessibilityService() {
                 return true
             }
         } else if (packageName == "com.instagram.android") {
-            if (viewId.contains("reels_viewer") || 
-                viewId.contains("reels_video") || 
-                viewId.contains("clips_video") ||
-                viewId.contains("instagram_reels_tab")) {
+            if (isInstagramReelsPlayer(viewId)) {
                 Log.d(TAG, "Blocking triggered by Instagram layout ID (traversal): $viewId")
                 executeBlock("Instagram Reels Player")
                 return true
@@ -242,6 +245,7 @@ class VetoAccessibilityService : AccessibilityService() {
      * not just any text that happens to contain the word.
      */
     private fun isRelevantNode(node: AccessibilityNodeInfo, target: String, packageName: String): Boolean {
+        if (!node.isVisibleToUser) return false
         val contentDesc = node.contentDescription?.toString() ?: ""
         val viewId = node.viewIdResourceName ?: ""
         val text = node.text?.toString() ?: ""
@@ -249,7 +253,7 @@ class VetoAccessibilityService : AccessibilityService() {
         val isDescMatch = contentDesc.contains(target, ignoreCase = true)
         val isTextMatch = text.contains(target, ignoreCase = true)
 
-        val isSelected = node.isSelected || node.isFocused || node.isChecked
+        val isSelected = node.isSelected || node.isChecked
 
         // For player layout components, we don't require selections
         val isPlayerLayout = when (packageName) {
@@ -257,22 +261,23 @@ class VetoAccessibilityService : AccessibilityService() {
                 viewId.contains("shorts", ignoreCase = true) || 
                 viewId.contains("reel_container", ignoreCase = true)
             }
-            "com.instagram.android" -> {
-                viewId.contains("reels", ignoreCase = true) || 
-                viewId.contains("clips", ignoreCase = true)
-            }
+            "com.instagram.android" -> isInstagramReelsPlayer(viewId)
             else -> false
         }
 
         if (isPlayerLayout) return true
 
+        // Instagram: only the Reels tab itself counts, and only when it's the
+        // selected tab. Videos inside the home feed are labelled "Instagram Reels"
+        // and get "selected" while autoplaying — those must not trigger a block.
+        if (packageName == "com.instagram.android") {
+            return viewId.endsWith(":id/clips_tab") && node.isSelected
+        }
+
         return when {
             viewId.contains("shorts_pivot_header", ignoreCase = true) -> true
-            viewId.contains("reels_tab", ignoreCase = true) -> true
             isDescMatch && isSelected -> true
             isTextMatch && isSelected -> true
-            contentDesc.equals("Shorts", ignoreCase = true) && node.isClickable -> true
-            contentDesc.equals("Reels", ignoreCase = true) && node.isClickable -> true
             else -> false
         }
     }
@@ -280,6 +285,10 @@ class VetoAccessibilityService : AccessibilityService() {
     /**
      * Execute the block action: GLOBAL_ACTION_BACK + popup message overlay.
      */
+    /** Ids that exist only inside Instagram's full-screen Reels viewer (checked on Instagram 2026-11). */
+    private fun isInstagramReelsPlayer(viewId: String): Boolean =
+        INSTAGRAM_REELS_PLAYER_IDS.any { viewId.endsWith(":id/$it") }
+
     private fun executeBlock(target: String) {
         val now = System.currentTimeMillis()
         if (now - lastBlockTimestamp < COOLDOWN_MS) return
@@ -327,88 +336,55 @@ class VetoAccessibilityService : AccessibilityService() {
                 windowAnimations = android.R.style.Animation_InputMethod // Smooth slide up/down transition
             }
 
-            // Beautiful glassmorphic linear layout card
+            // Ink card with a small stamp on the left — Veto's block receipt
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                
-                val pad = dpToPx(20)
-                setPadding(pad, pad, pad, pad)
-                
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val pad = dpToPx(16)
+                setPadding(pad, pad, dpToPx(20), pad)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#E60D0D11")) // 90% Obsidian dark base
-                    cornerRadius = dpToPx(20).toFloat()
-                    setStroke(dpToPx(1), Color.parseColor("#33FFFFFF")) // Subtly transparent white border
+                    setColor(VetoStyle.INK_RAISED)
+                    cornerRadius = dpToPx(14).toFloat()
+                    setStroke(dpToPx(1), VetoStyle.RULE)
                 }
+                elevation = dpToPx(12).toFloat()
             }
-
-            // Center card width margin
             val cardParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                val margin = dpToPx(24)
+                val margin = dpToPx(16)
                 setMargins(margin, 0, margin, 0)
             }
             container.addView(card, cardParams)
 
-            // Lock Icon
-            val iconView = ImageView(this).apply {
-                setImageResource(android.R.drawable.ic_lock_lock)
-                setColorFilter(Color.parseColor("#FF6B6B")) // Coral tint
-            }
-            val iconParams = LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)).apply {
-                bottomMargin = dpToPx(12)
-            }
-            card.addView(iconView, iconParams)
+            val stamp = StampView(this, "VETO")
+            card.addView(stamp, LinearLayout.LayoutParams(dpToPx(56), dpToPx(56)).apply {
+                rightMargin = dpToPx(16)
+            })
 
-            // Title "VETO LOCKDOWN ACTIVE"
-            val titleView = TextView(this).apply {
-                text = "VETO LOCKDOWN ACTIVE"
-                setTextColor(Color.WHITE)
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            card.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            texts.addView(VetoStyle.label(this, "Vetoed · $target", VetoStyle.VETO, 10f).apply {
+                gravity = Gravity.START
+            })
+            texts.addView(TextView(this).apply {
+                text = if (target == "Application Blocked") "Not during a focus lockdown."
+                       else "This part of the app is switched off."
+                setTextColor(VetoStyle.BONE)
                 textSize = 15f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                letterSpacing = 0.15f
-                gravity = Gravity.CENTER
-            }
-            val titleParams = LinearLayout.LayoutParams(
+                typeface = VetoStyle.bodyStrong(this@VetoAccessibilityService)
+            }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(6)
-            }
-            card.addView(titleView, titleParams)
-
-            // Message "Focus Session in Progress"
-            val msgView = TextView(this).apply {
-                text = "This application is restricted during your focus lockdown."
-                setTextColor(Color.parseColor("#B3FFFFFF")) // 70% opacity white
-                textSize = 13f
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-            }
-            val msgParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(6)
-            }
-            card.addView(msgView, msgParams)
-
-            // Detail line
-            val detailView = TextView(this).apply {
-                text = "Reason: $target"
-                setTextColor(Color.parseColor("#80FF6B6B")) // 50% opacity coral
-                textSize = 11f
-                typeface = Typeface.create("sans-serif", Typeface.ITALIC)
-                gravity = Gravity.CENTER
-            }
-            card.addView(detailView)
+            ).apply { topMargin = dpToPx(4) })
 
             // Add view to window manager
             try {
                 wm.addView(container, params)
                 overlayView = container
+                VetoStyle.slam(stamp, startDelay = 140)
 
                 // Auto-dismiss in 3 seconds
                 handler.postDelayed({
@@ -473,6 +449,7 @@ class VetoAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         pendingRunnable?.let { handler.removeCallbacks(it) }
+        pendingRunnable = null
     }
 
     override fun onDestroy() {

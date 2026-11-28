@@ -8,10 +8,7 @@ import android.app.usage.UsageStatsManager
 import android.app.usage.UsageEvents
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -21,9 +18,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -108,7 +103,8 @@ class VetoForegroundService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Veto Directives Active")
             .setContentText("Foreground limits and website blocking are enforced.")
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_veto)
+            .setColor(VetoStyle.VETO)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setOngoing(true)
@@ -155,48 +151,31 @@ class VetoForegroundService : Service() {
         }
     }
 
+    private var lastEventQueryTs = 0L
+    private var trackedForeground: String? = null
+
     /**
-     * Get the currently foreground package using UsageEvents.
-     * Tracks MOVE_TO_FOREGROUND and MOVE_TO_BACKGROUND events in a 5-minute window.
-     * Falls back to queryUsageStats if no active app is resolved.
+     * Current foreground package, tracked incrementally from UsageEvents.
+     * Only new events since the previous poll are read, and the last known app
+     * is remembered — so staying in one screen for a long time (no new events)
+     * no longer makes the app "disappear" and escape its limit.
      */
     private fun getForegroundPackage(): String? {
         val usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val time = System.currentTimeMillis()
-        
-        // Query last 5 minutes of events for robust state transitions
-        val events = usm.queryEvents(time - 5 * 60 * 1000, time)
+        val now = System.currentTimeMillis()
+        val from = if (lastEventQueryTs == 0L) now - 6 * 60 * 60 * 1000L else lastEventQueryTs
+        val events = usm.queryEvents(from, now)
         val event = UsageEvents.Event()
-        var lastForegroundApp: String? = null
-        
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                lastForegroundApp = event.packageName
-            } else if (event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND) {
-                if (event.packageName == lastForegroundApp) {
-                    lastForegroundApp = null
-                }
+            when (event.eventType) {
+                UsageEvents.Event.MOVE_TO_FOREGROUND -> trackedForeground = event.packageName
+                UsageEvents.Event.MOVE_TO_BACKGROUND ->
+                    if (event.packageName == trackedForeground) trackedForeground = null
             }
         }
-        
-        // Fallback to queryUsageStats if no recent events resolved the foreground app
-        if (lastForegroundApp == null) {
-            val stats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, time - 30 * 1000, time)
-            if (!stats.isNullOrEmpty()) {
-                var lastActive: android.app.usage.UsageStats? = null
-                for (s in stats) {
-                    if (lastActive == null || s.lastTimeUsed > lastActive.lastTimeUsed) {
-                        lastActive = s
-                    }
-                }
-                // Only return if it was actually used within the last 15 seconds
-                if (lastActive != null && (time - lastActive.lastTimeUsed) < 15000) {
-                    lastForegroundApp = lastActive.packageName
-                }
-            }
-        }
-        return lastForegroundApp
+        lastEventQueryTs = now
+        return trackedForeground
     }
 
     /**
@@ -248,171 +227,112 @@ class VetoForegroundService : Service() {
         return totalForegroundMs / (1000 * 60)
     }
 
+    // All callers (the poller, click listeners, onDestroy) run on the main looper,
+    // so overlay add/remove happen synchronously. (Previously removal was posted,
+    // which ran *after* the new overlay was added and immediately removed it.)
     private fun showOverlay(appName: String, limitMinutes: Int, targetPackage: String) {
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "Cannot draw overlay: SYSTEM_ALERT_WINDOW permission not granted")
             return
         }
+        removeOverlay()
+        currentBlockedPackage = targetPackage
 
-        handler.post {
-            removeOverlay()
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            },
+            // Not touch-modal: the overlay captures every touch
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.CENTER }
 
-            currentBlockedPackage = targetPackage
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(VetoStyle.INK)
+            setOnTouchListener { _, _ -> true }
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val pad = dpToPx(32)
+            setPadding(pad, 0, pad, 0)
+        }
+        root.addView(column, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        ))
 
-            // Setup LayoutParams — fully covering, touch-blocking overlay
-            val params = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                } else {
-                    @Suppress("DEPRECATION")
-                    WindowManager.LayoutParams.TYPE_PHONE
-                },
-                // FLAG_NOT_TOUCH_MODAL removed — overlay now captures ALL touches
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.CENTER
-            }
+        val stamp = StampView(this, "VETOED")
+        column.addView(stamp, LinearLayout.LayoutParams(dpToPx(208), dpToPx(208)).apply {
+            bottomMargin = dpToPx(28)
+        })
 
-            // Create beautiful glassmorphic block page programmatically
-            val root = FrameLayout(this).apply {
-                setBackgroundColor(Color.parseColor("#FF0D0D11")) // Obsidian Dark Canvas
-                // Consume all touch events to prevent interaction with blocked app
-                setOnTouchListener { _, _ -> true }
-            }
+        column.addView(VetoStyle.label(this, "Daily limit reached", VetoStyle.VETO), wrap(bottom = 10))
 
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                val pad = dpToPx(32)
-                setPadding(pad, pad, pad, pad)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#E6121217")) // Translucent card background
-                    cornerRadius = dpToPx(24).toFloat()
-                    setStroke(dpToPx(1), Color.parseColor("#1AFFFFFF"))
+        column.addView(TextView(this).apply {
+            text = appName
+            setTextColor(VetoStyle.BONE)
+            textSize = 40f
+            typeface = VetoStyle.display(this@VetoForegroundService)
+            gravity = Gravity.CENTER
+        }, wrap(bottom = 8))
+
+        column.addView(TextView(this).apply {
+            text = "Your $limitMinutes-minute allowance is spent.\nIt resets at midnight."
+            setTextColor(VetoStyle.BONE_DIM)
+            textSize = 15f
+            typeface = VetoStyle.body(this@VetoForegroundService)
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1.25f)
+        }, wrap(bottom = 36))
+
+        val back = VetoStyle.button(this, "Back to home screen", filled = true).apply {
+            setOnClickListener {
+                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
                 }
+                startActivity(homeIntent)
+                removeOverlay()
             }
+        }
+        column.addView(back, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(56)
+        ))
 
-            val cardParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                gravity = Gravity.CENTER
-                val margin = dpToPx(32)
-                setMargins(margin, 0, margin, 0)
-            }
-            root.addView(card, cardParams)
-
-            // Lock Icon
-            val lockIcon = ImageView(this).apply {
-                setImageResource(android.R.drawable.ic_lock_lock)
-                setColorFilter(Color.parseColor("#FF6B6B")) // Coral color
-            }
-            val lockParams = LinearLayout.LayoutParams(dpToPx(48), dpToPx(48)).apply {
-                bottomMargin = dpToPx(18)
-            }
-            card.addView(lockIcon, lockParams)
-
-            // Title
-            val titleText = TextView(this).apply {
-                text = "LIMIT EXCEEDED"
-                setTextColor(Color.WHITE)
-                textSize = 20f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                letterSpacing = 0.1f
-                gravity = Gravity.CENTER
-            }
-            val titleParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(8)
-            }
-            card.addView(titleText, titleParams)
-
-            // Message
-            val msgText = TextView(this).apply {
-                text = "Your daily allowance for $appName has expired."
-                setTextColor(Color.parseColor("#B3FFFFFF"))
-                textSize = 14f
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-            }
-            val msgParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(4)
-            }
-            card.addView(msgText, msgParams)
-
-            // Detail
-            val detailText = TextView(this).apply {
-                text = "Limit set: ${limitMinutes}m daily"
-                setTextColor(Color.parseColor("#80FF6B6B"))
-                textSize = 12f
-                typeface = Typeface.create("sans-serif", Typeface.ITALIC)
-                gravity = Gravity.CENTER
-            }
-            val detailParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(24)
-            }
-            card.addView(detailText, detailParams)
-
-            // Go Back Button
-            val backButton = Button(this).apply {
-                text = "Go Back"
-                setTextColor(Color.WHITE)
-                isAllCaps = false
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#FF00E676")) // Emerald green
-                    cornerRadius = dpToPx(28).toFloat()
-                }
-                setPadding(dpToPx(32), 0, dpToPx(32), 0)
-                setOnClickListener {
-                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                        addCategory(Intent.CATEGORY_HOME)
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    }
-                    startActivity(homeIntent)
-                    removeOverlay()
-                }
-            }
-            val btnParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dpToPx(48)
-            )
-            card.addView(backButton, btnParams)
-
-            try {
-                windowManager?.addView(root, params)
-                overlayView = root
-                Log.d(TAG, "Limit overlay drawn for $targetPackage (limit: ${limitMinutes}m)")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to add window overlay: ${e.message}")
-            }
+        try {
+            windowManager?.addView(root, params)
+            overlayView = root
+            VetoStyle.slam(stamp, startDelay = 80)
+            Log.d(TAG, "Limit overlay drawn for $targetPackage (limit: ${limitMinutes}m)")
+        } catch (e: Exception) {
+            currentBlockedPackage = null
+            Log.e(TAG, "Failed to add window overlay: ${e.message}")
         }
     }
 
+    private fun wrap(bottom: Int) = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    ).apply { bottomMargin = dpToPx(bottom) }
+
     private fun removeOverlay() {
-        handler.post {
-            overlayView?.let {
-                try {
-                    windowManager?.removeView(it)
-                } catch (e: Exception) {}
-                overlayView = null
-                currentBlockedPackage = null
-                Log.d(TAG, "Limit overlay removed")
-            }
+        overlayView?.let {
+            try {
+                windowManager?.removeView(it)
+            } catch (_: Exception) {}
+            Log.d(TAG, "Limit overlay removed")
         }
+        overlayView = null
+        currentBlockedPackage = null
     }
 
     private fun dpToPx(dp: Int): Int {

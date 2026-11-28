@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../bridge/veto_method_channel.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 class BlockedApp {
   const BlockedApp({
@@ -65,28 +66,28 @@ class BlockedAppsNotifier extends StateNotifier<BlockedAppsState> {
       name: 'Google Classroom',
       packageName: 'com.google.android.apps.classroom',
       category: 'education',
-      icon: Icons.school,
+      icon: VetoGlyphs.book,
     ),
     BlockedApp(
       id: 'duolingo',
       name: 'Duolingo',
       packageName: 'com.duolingo',
       category: 'education',
-      icon: Icons.translate,
+      icon: VetoGlyphs.globe,
     ),
     BlockedApp(
       id: 'notion',
       name: 'Notion',
       packageName: 'com.mumentum.notion',
       category: 'education',
-      icon: Icons.edit_note,
+      icon: VetoGlyphs.pencil,
     ),
     BlockedApp(
       id: 'zoom',
       name: 'Zoom',
       packageName: 'us.zoom.videomeetings',
       category: 'education',
-      icon: Icons.video_call,
+      icon: VetoGlyphs.video,
     ),
 
     // Entertainment
@@ -95,28 +96,28 @@ class BlockedAppsNotifier extends StateNotifier<BlockedAppsState> {
       name: 'YouTube',
       packageName: 'com.google.android.youtube',
       category: 'entertainment',
-      icon: Icons.play_circle_filled,
+      icon: VetoGlyphs.play,
     ),
     BlockedApp(
       id: 'netflix',
       name: 'Netflix',
       packageName: 'com.netflix.mediaclient',
       category: 'entertainment',
-      icon: Icons.movie_creation_outlined,
+      icon: VetoGlyphs.film,
     ),
     BlockedApp(
       id: 'spotify',
       name: 'Spotify',
       packageName: 'com.spotify.music',
       category: 'entertainment',
-      icon: Icons.music_note,
+      icon: VetoGlyphs.music,
     ),
     BlockedApp(
       id: 'tiktok',
       name: 'TikTok',
       packageName: 'com.zhiliaoapp.musically',
       category: 'entertainment',
-      icon: Icons.music_video,
+      icon: VetoGlyphs.music,
     ),
 
     // Social / Other
@@ -125,35 +126,35 @@ class BlockedAppsNotifier extends StateNotifier<BlockedAppsState> {
       name: 'Instagram',
       packageName: 'com.instagram.android',
       category: 'other',
-      icon: Icons.camera_alt,
+      icon: VetoGlyphs.camera,
     ),
     BlockedApp(
       id: 'facebook',
       name: 'Facebook',
       packageName: 'com.facebook.katana',
       category: 'other',
-      icon: Icons.facebook,
+      icon: VetoGlyphs.people,
     ),
     BlockedApp(
       id: 'whatsapp',
       name: 'WhatsApp',
       packageName: 'com.whatsapp',
       category: 'other',
-      icon: Icons.chat,
+      icon: VetoGlyphs.chat,
     ),
     BlockedApp(
       id: 'x_twitter',
       name: 'X (Twitter)',
       packageName: 'com.twitter.android',
       category: 'other',
-      icon: Icons.alternate_email,
+      icon: VetoGlyphs.at,
     ),
     BlockedApp(
       id: 'reddit',
       name: 'Reddit',
       packageName: 'com.reddit.frontpage',
       category: 'other',
-      icon: Icons.reddit,
+      icon: VetoGlyphs.chat,
     ),
   ];
 
