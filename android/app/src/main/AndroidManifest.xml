@@ -21,6 +21,9 @@
     <!-- Required for notifications on API 33+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Re-arm reminders after the phone restarts -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Required to schedule exact reminders with AlarmManager -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
@@ -96,7 +99,13 @@
         <receiver
             android:name=".VetoAlarmReceiver"
             android:enabled="true"
-            android:exported="false" />
+            android:exported="false">
+            <!-- Re-arm scheduled reminders after a reboot or an app update -->
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Veto Widget Receiver — Home Screen Widget -->
         <receiver

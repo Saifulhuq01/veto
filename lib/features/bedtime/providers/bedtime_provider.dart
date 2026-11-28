@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -131,16 +132,20 @@ class BedtimeNotifier extends StateNotifier<BedtimeSettings> {
   Future<void> setEnabled(bool enabled) async {
     state = state.copyWith(isEnabled: enabled);
     await _save();
-    if (enabled && state.showWindDownReminder) {
-      // Schedule wind-down reminder
-      final reminderHour = state.startHour;
-      final reminderMinute = state.startMinute - state.windDownMinutesBefore;
+    await _syncWindDownReminder();
+  }
+
+  /// (Re)schedules the daily wind-down reminder natively. Uses minutes since
+  /// midnight so a 00:15 bedtime with a 30-minute wind-down gives 23:45.
+  Future<void> _syncWindDownReminder() async {
+    if (state.isEnabled && state.showWindDownReminder) {
+      final at = (state.startHour * 60 + state.startMinute - state.windDownMinutesBefore) % (24 * 60);
       await _channel.scheduleNotification(
         id: 2001,
         title: 'Bedtime in ${state.windDownMinutesBefore} minutes',
-        body: 'Time to start winding down. Put your phone away soon.',
-        hour: reminderMinute < 0 ? reminderHour - 1 : reminderHour,
-        minute: reminderMinute < 0 ? 60 + reminderMinute : reminderMinute,
+        body: 'Time to start winding down. Your blocked apps lock at ${state.startTimeDisplay}.',
+        hour: at ~/ 60,
+        minute: at % 60,
         repeating: true,
       );
     } else {
@@ -150,6 +155,7 @@ class BedtimeNotifier extends StateNotifier<BedtimeSettings> {
 
   Future<void> setStartTime(int hour, int minute) async {
     state = state.copyWith(startHour: hour, startMinute: minute);
+    unawaited(_syncWindDownReminder());
     await _save();
   }
 

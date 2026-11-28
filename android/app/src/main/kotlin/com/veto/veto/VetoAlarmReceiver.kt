@@ -18,6 +18,20 @@ class VetoAlarmReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            // Phone restarted or Veto updated: alarms were cleared, re-arm them
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                VetoScheduler.rearmAll(context)
+                return
+            }
+            VetoScheduler.ACTION_SCHEDULED -> {
+                val sid = intent.getIntExtra("scheduled_id", 0)
+                val (t, b) = VetoScheduler.onFired(context, sid)
+                    ?: (intent.getStringExtra("title").orEmpty() to intent.getStringExtra("body").orEmpty())
+                if (t.isNotEmpty()) showNotification(context, 60_000 + sid, t, b, withEngage = false)
+                return
+            }
+        }
         val blockId = intent.getStringExtra("id") ?: "0"
         val title = intent.getStringExtra("title") ?: "Focus Block"
         val desc = intent.getStringExtra("description") ?: "Time to focus."
@@ -43,7 +57,13 @@ class VetoAlarmReceiver : BroadcastReceiver() {
         showNotification(context, id, notificationTitle, notificationDesc)
     }
 
-    private fun showNotification(context: Context, notificationId: Int, title: String, message: String) {
+    private fun showNotification(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        message: String,
+        withEngage: Boolean = true,
+    ) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         // Create Channel if Android O+
@@ -55,7 +75,7 @@ class VetoAlarmReceiver : BroadcastReceiver() {
             ).apply {
                 description = "Reminders for scheduled focus blocks"
                 enableLights(true)
-                lightColor = Color.parseColor("#10B981") // Veto signature green
+                lightColor = Color.parseColor("#FF4D2E") // Veto vermilion
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(channel)
@@ -101,7 +121,9 @@ class VetoAlarmReceiver : BroadcastReceiver() {
         val actionIcon = android.R.drawable.ic_media_play
         val actionTitle = "Engage Lockdown"
         
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+        if (!withEngage) {
+            // plain reminder — no lockdown button
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
             val action = Notification.Action.Builder(
                 actionIcon,
                 actionTitle,

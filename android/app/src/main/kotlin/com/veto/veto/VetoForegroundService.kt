@@ -32,6 +32,9 @@ class VetoForegroundService : Service() {
         private const val CHANNEL_ID = "veto_foreground_channel"
         private const val NOTIFICATION_ID = 8888
         private const val POLL_INTERVAL_MS = 2000L // Poll every 2 seconds for responsiveness
+        private const val ALERT_CHANNEL_ID = "veto_protection_alerts"
+        private const val PROTECTION_NOTIFICATION_ID = 8890
+        private const val BEDTIME_NOTIFICATION_ID = 8891
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -111,17 +114,45 @@ class VetoForegroundService : Service() {
             .build()
     }
 
+    private val rulesEngine by lazy { VetoRulesEngine(this) }
+    private var protectionAlertShown = false
+    private var bedtimeWasActive = false
+
     private fun checkAppLimits() {
         val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         val masterEnabled = prefs.getBoolean("flutter.veto_system_directives_enabled", true)
-        if (!masterEnabled) {
+
+        val bedtimeActive = VetoBedtime.isActiveNow(this)
+        syncBedtime(bedtimeActive)
+
+        // A lockdown (or bedtime) is running but Android switched the accessibility
+        // service off (force-stop, or the user turned it off). Warn loudly, and keep
+        // blocking with this service's own overlay as a fallback.
+        val lockdown = rulesEngine.isLockdownActive()
+        val guardDown = lockdown && !isAccessibilityServiceOn()
+        syncProtectionAlert(guardDown)
+
+        val foregroundPackage = getForegroundPackage() ?: return
+        if (foregroundPackage == packageName || isLauncher(foregroundPackage)) {
+            // Never block Veto itself or the home screen
             removeOverlay()
             return
         }
 
-        val foregroundPackage = getForegroundPackage() ?: return
-        if (foregroundPackage == packageName) {
-            // Don't block Veto itself
+        if (guardDown && rulesEngine.getActiveRules()[foregroundPackage]?.contains(VetoRulesEngine.WILDCARD) == true) {
+            if (overlayView == null || currentBlockedPackage != foregroundPackage) {
+                val until = if (rulesEngine.isManualLockdownActive()) lockdownEndLabel() else VetoBedtime.endLabel(this)
+                showOverlay(
+                    kicker = if (bedtimeActive && !rulesEngine.isManualLockdownActive()) "Bedtime" else "Lockdown active",
+                    title = appLabel(foregroundPackage),
+                    message = if (until.isNotEmpty()) "This app is vetoed until $until." else "This app is vetoed for now.",
+                    targetPackage = foregroundPackage,
+                )
+            }
+            return
+        }
+
+        if (!masterEnabled) {
             removeOverlay()
             return
         }
@@ -133,21 +164,125 @@ class VetoForegroundService : Service() {
             val usageMinutes = getAppUsageMinutesToday(foregroundPackage)
             Log.d(TAG, "App: ${limitRule.appName}, Usage: ${usageMinutes}m, Limit: ${limitRule.limitMinutes}m")
             if (usageMinutes >= limitRule.limitMinutes) {
-                // ALWAYS show overlay when limit is exceeded, regardless of current state
-                // This ensures persistent blocking — user can't just dismiss and continue
+                // Re-show whenever the limit is exceeded so it can't just be dismissed
                 if (overlayView == null || currentBlockedPackage != foregroundPackage) {
-                    showOverlay(limitRule.appName, limitRule.limitMinutes, foregroundPackage)
+                    showOverlay(
+                        kicker = "Daily limit reached",
+                        title = limitRule.appName,
+                        message = "Your ${limitRule.limitMinutes}-minute allowance is spent.\nIt resets at midnight.",
+                        targetPackage = foregroundPackage,
+                    )
                 }
-            } else {
-                if (currentBlockedPackage == foregroundPackage) {
-                    removeOverlay()
-                }
-            }
-        } else {
-            // No limit rule for this app — remove overlay if one was showing for a different app
-            if (currentBlockedPackage != null && foregroundPackage != currentBlockedPackage) {
+            } else if (currentBlockedPackage == foregroundPackage) {
                 removeOverlay()
             }
+        } else if (currentBlockedPackage != null && foregroundPackage != currentBlockedPackage) {
+            // No rule for this app — remove an overlay left from a different app
+            removeOverlay()
+        }
+    }
+
+    private fun isAccessibilityServiceOn(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return enabled.split(':').any { it.startsWith("$packageName/") }
+    }
+
+    private fun isLauncher(pkg: String): Boolean {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = packageManager.resolveActivity(home, 0)?.activityInfo?.packageName
+        return pkg == resolved
+    }
+
+    private fun appLabel(pkg: String): String = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (_: Exception) {
+        pkg
+    }
+
+    private fun lockdownEndLabel(): String {
+        val prefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val end = try { prefs.getLong("flutter.lockdown_end_time", 0L) } catch (_: ClassCastException) { 0L }
+        if (end <= 0L) return ""
+        return android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date(end))
+    }
+
+    /** Posts (once) or clears the "blocking is off" alert. */
+    private fun syncProtectionAlert(guardDown: Boolean) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!guardDown) {
+            if (protectionAlertShown) nm.cancel(PROTECTION_NOTIFICATION_ID)
+            protectionAlertShown = false
+            return
+        }
+        if (protectionAlertShown) return
+        protectionAlertShown = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(ALERT_CHANNEL_ID, "Veto protection alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Tells you when Veto can no longer block apps"
+                }
+            )
+        }
+        val fix = android.app.PendingIntent.getActivity(
+            this, 4242,
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val n = NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_veto)
+            .setColor(VetoStyle.VETO)
+            .setContentTitle("Veto's blocking is switched off")
+            .setContentText("Your lockdown is still on. Tap to turn Veto back on in Accessibility.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                "Your lockdown is still running, but Android switched off Veto's accessibility service " +
+                    "(this happens after a force-stop). Blocked apps are covered by the backup block screen " +
+                    "for now. Tap to turn Veto back on in Accessibility settings."
+            ))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setContentIntent(fix)
+            .setOngoing(true)
+            .build()
+        nm.notify(PROTECTION_NOTIFICATION_ID, n)
+    }
+
+    /** Bedtime start/end: announce it once, and switch DND if the user asked for it. */
+    private fun syncBedtime(active: Boolean) {
+        if (active == bedtimeWasActive) return
+        bedtimeWasActive = active
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val settings = VetoBedtime.settings(this)
+        val rules = getSharedPreferences("veto_rules", Context.MODE_PRIVATE)
+        if (settings?.enableDnd == true && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            nm.isNotificationPolicyAccessGranted
+        ) {
+            if (active) {
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                rules.edit().putBoolean("dnd_set_by_bedtime", true).apply()
+            } else if (rules.getBoolean("dnd_set_by_bedtime", false)) {
+                // Only undo DND that Veto itself switched on
+                nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+                rules.edit().putBoolean("dnd_set_by_bedtime", false).apply()
+            }
+        }
+        if (active) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                nm.createNotificationChannel(
+                    NotificationChannel(ALERT_CHANNEL_ID, "Veto protection alerts", NotificationManager.IMPORTANCE_HIGH)
+                )
+            }
+            nm.notify(
+                BEDTIME_NOTIFICATION_ID,
+                NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_veto)
+                    .setColor(VetoStyle.VETO)
+                    .setContentTitle("Bedtime has started")
+                    .setContentText("Your blocked apps stay locked until ${VetoBedtime.endLabel(this)}. Sleep well.")
+                    .setAutoCancel(true)
+                    .build()
+            )
+        } else {
+            nm.cancel(BEDTIME_NOTIFICATION_ID)
         }
     }
 
@@ -230,7 +365,7 @@ class VetoForegroundService : Service() {
     // All callers (the poller, click listeners, onDestroy) run on the main looper,
     // so overlay add/remove happen synchronously. (Previously removal was posted,
     // which ran *after* the new overlay was added and immediately removed it.)
-    private fun showOverlay(appName: String, limitMinutes: Int, targetPackage: String) {
+    private fun showOverlay(kicker: String, title: String, message: String, targetPackage: String) {
         if (!Settings.canDrawOverlays(this)) {
             Log.w(TAG, "Cannot draw overlay: SYSTEM_ALERT_WINDOW permission not granted")
             return
@@ -275,10 +410,10 @@ class VetoForegroundService : Service() {
             bottomMargin = dpToPx(28)
         })
 
-        column.addView(VetoStyle.label(this, "Daily limit reached", VetoStyle.VETO), wrap(bottom = 10))
+        column.addView(VetoStyle.label(this, kicker, VetoStyle.VETO), wrap(bottom = 10))
 
         column.addView(TextView(this).apply {
-            text = appName
+            text = title
             setTextColor(VetoStyle.BONE)
             textSize = 40f
             typeface = VetoStyle.display(this@VetoForegroundService)
@@ -286,7 +421,7 @@ class VetoForegroundService : Service() {
         }, wrap(bottom = 8))
 
         column.addView(TextView(this).apply {
-            text = "Your $limitMinutes-minute allowance is spent.\nIt resets at midnight."
+            text = message
             setTextColor(VetoStyle.BONE_DIM)
             textSize = 15f
             typeface = VetoStyle.body(this@VetoForegroundService)
@@ -312,7 +447,7 @@ class VetoForegroundService : Service() {
             windowManager?.addView(root, params)
             overlayView = root
             VetoStyle.slam(stamp, startDelay = 80)
-            Log.d(TAG, "Limit overlay drawn for $targetPackage (limit: ${limitMinutes}m)")
+            Log.d(TAG, "Block overlay drawn for $targetPackage ($kicker)")
         } catch (e: Exception) {
             currentBlockedPackage = null
             Log.e(TAG, "Failed to add window overlay: ${e.message}")

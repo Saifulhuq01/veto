@@ -79,7 +79,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Accessibility Service Required',
+                              'Blocking is switched off',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -88,7 +88,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Enable Veto to run node-blocking rules.',
+                              'Android turned off Veto\'s accessibility service, usually after a force-stop. Tap to turn it back on — until then the backup block screen covers your apps.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: VetoColors.bone.withValues(alpha: 0.6),
@@ -168,7 +168,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              'Accessibility Service Required',
+                              'Turn on Veto\'s blocking',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -177,7 +177,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Enable Veto to run node-blocking rules.',
+                              'Turn on Veto in Accessibility so it can block apps, Shorts and Reels.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: VetoColors.bone.withValues(alpha: 0.6),

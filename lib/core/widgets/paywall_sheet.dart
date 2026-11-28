@@ -107,8 +107,8 @@ class PaywallSheet extends ConsumerWidget {
                 SizedBox(height: 16),
                 _FeatureRow(
                   icon: VetoGlyphs.calendar,
-                  title: 'Planner Calendar Scheduling',
-                  subtitle: 'Auto-engage focus timer via scheduled alarms.',
+                  title: 'Planner Reminders',
+                  subtitle: 'A nudge before each block, with one-tap lockdown.',
                 ),
               ],
             ),
@@ -119,18 +119,21 @@ class PaywallSheet extends ConsumerWidget {
           const Column(
             children: [
               Text(
-                '₹149 / month',
+                'Free during early access',
                 style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+                  fontFamily: 'BigShoulders',
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
                   color: VetoColors.bone,
                 ),
               ),
               SizedBox(height: 4),
               Text(
-                'Cancel anytime. 7-day money-back guarantee.',
+                'No payment and no account. Pro is unlocked for everyone\nwhile Veto is in beta.',
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
+                  height: 1.4,
                   color: VetoColors.onSurfaceVariant,
                 ),
               ),
@@ -140,8 +143,8 @@ class PaywallSheet extends ConsumerWidget {
 
           // Actions
           VetoButton(
-            label: 'Unlock Veto Pro',
-            color: VetoColors.secondaryContainer,
+            label: 'Unlock Pro, free in beta',
+            color: VetoColors.veto,
             onPressed: () async {
               await ref.read(subscriptionProvider.notifier).buyPro();
               if (context.mounted) {
