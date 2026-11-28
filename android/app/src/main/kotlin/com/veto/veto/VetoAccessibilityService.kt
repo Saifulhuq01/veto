@@ -6,9 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -20,7 +18,6 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -101,19 +98,19 @@ class VetoAccessibilityService : AccessibilityService() {
         // 4. Wildcard rules and Deep Blocks
         val targets = cachedRules[packageName]
         if (!targets.isNullOrEmpty()) {
-            if (targets.contains("*")) {
-                // Wildcard app block: only runs if lockdown is active
-                if (rulesEngine.isLockdownActive()) {
-                    Log.d(TAG, "Blocking entire application $packageName immediately due to wildcard rule during active lockdown")
-                    executeBlock("Application Blocked")
-                    return
-                }
-            } else if (directivesEnabled) {
-                // Deep block rule: runs if directives are enabled (even if lockdown is not active)
+            if (targets.contains(VetoRulesEngine.WILDCARD) && rulesEngine.isLockdownActive()) {
+                // Whole-app block: only enforced while a focus lockdown is running
+                Log.d(TAG, "Blocking entire application $packageName during active lockdown")
+                executeBlock("Application Blocked")
+                return
+            }
+            val deepTargets = targets.filter { it != VetoRulesEngine.WILDCARD }
+            if (deepTargets.isNotEmpty() && directivesEnabled) {
+                // Deep block rule: runs whenever directives are enabled (lockdown or not)
                 pendingRunnable?.let { handler.removeCallbacks(it) }
 
                 val runnable = Runnable {
-                    performNodeScan(packageName, targets)
+                    performNodeScan(packageName, deepTargets)
                 }
                 pendingRunnable = runnable
                 handler.postDelayed(runnable, DEBOUNCE_MS)
@@ -249,7 +246,7 @@ class VetoAccessibilityService : AccessibilityService() {
         val isDescMatch = contentDesc.contains(target, ignoreCase = true)
         val isTextMatch = text.contains(target, ignoreCase = true)
 
-        val isSelected = node.isSelected || node.isFocused || node.isChecked
+        val isSelected = node.isSelected || node.isChecked
 
         // For player layout components, we don't require selections
         val isPlayerLayout = when (packageName) {
@@ -271,8 +268,6 @@ class VetoAccessibilityService : AccessibilityService() {
             viewId.contains("reels_tab", ignoreCase = true) -> true
             isDescMatch && isSelected -> true
             isTextMatch && isSelected -> true
-            contentDesc.equals("Shorts", ignoreCase = true) && node.isClickable -> true
-            contentDesc.equals("Reels", ignoreCase = true) && node.isClickable -> true
             else -> false
         }
     }
@@ -327,88 +322,55 @@ class VetoAccessibilityService : AccessibilityService() {
                 windowAnimations = android.R.style.Animation_InputMethod // Smooth slide up/down transition
             }
 
-            // Beautiful glassmorphic linear layout card
+            // Ink card with a small stamp on the left — Veto's block receipt
             val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                
-                val pad = dpToPx(20)
-                setPadding(pad, pad, pad, pad)
-                
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                val pad = dpToPx(16)
+                setPadding(pad, pad, dpToPx(20), pad)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#E60D0D11")) // 90% Obsidian dark base
-                    cornerRadius = dpToPx(20).toFloat()
-                    setStroke(dpToPx(1), Color.parseColor("#33FFFFFF")) // Subtly transparent white border
+                    setColor(VetoStyle.INK_RAISED)
+                    cornerRadius = dpToPx(14).toFloat()
+                    setStroke(dpToPx(1), VetoStyle.RULE)
                 }
+                elevation = dpToPx(12).toFloat()
             }
-
-            // Center card width margin
             val cardParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                val margin = dpToPx(24)
+                val margin = dpToPx(16)
                 setMargins(margin, 0, margin, 0)
             }
             container.addView(card, cardParams)
 
-            // Lock Icon
-            val iconView = ImageView(this).apply {
-                setImageResource(android.R.drawable.ic_lock_lock)
-                setColorFilter(Color.parseColor("#FF6B6B")) // Coral tint
-            }
-            val iconParams = LinearLayout.LayoutParams(dpToPx(36), dpToPx(36)).apply {
-                bottomMargin = dpToPx(12)
-            }
-            card.addView(iconView, iconParams)
+            val stamp = StampView(this, "VETO")
+            card.addView(stamp, LinearLayout.LayoutParams(dpToPx(56), dpToPx(56)).apply {
+                rightMargin = dpToPx(16)
+            })
 
-            // Title "VETO LOCKDOWN ACTIVE"
-            val titleView = TextView(this).apply {
-                text = "VETO LOCKDOWN ACTIVE"
-                setTextColor(Color.WHITE)
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            card.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+            texts.addView(VetoStyle.label(this, "Vetoed · $target", VetoStyle.VETO, 10f).apply {
+                gravity = Gravity.START
+            })
+            texts.addView(TextView(this).apply {
+                text = if (target == "Application Blocked") "Not during a focus lockdown."
+                       else "This part of the app is switched off."
+                setTextColor(VetoStyle.BONE)
                 textSize = 15f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                letterSpacing = 0.15f
-                gravity = Gravity.CENTER
-            }
-            val titleParams = LinearLayout.LayoutParams(
+                typeface = VetoStyle.bodyStrong(this@VetoAccessibilityService)
+            }, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(6)
-            }
-            card.addView(titleView, titleParams)
-
-            // Message "Focus Session in Progress"
-            val msgView = TextView(this).apply {
-                text = "This application is restricted during your focus lockdown."
-                setTextColor(Color.parseColor("#B3FFFFFF")) // 70% opacity white
-                textSize = 13f
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-            }
-            val msgParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dpToPx(6)
-            }
-            card.addView(msgView, msgParams)
-
-            // Detail line
-            val detailView = TextView(this).apply {
-                text = "Reason: $target"
-                setTextColor(Color.parseColor("#80FF6B6B")) // 50% opacity coral
-                textSize = 11f
-                typeface = Typeface.create("sans-serif", Typeface.ITALIC)
-                gravity = Gravity.CENTER
-            }
-            card.addView(detailView)
+            ).apply { topMargin = dpToPx(4) })
 
             // Add view to window manager
             try {
                 wm.addView(container, params)
                 overlayView = container
+                VetoStyle.slam(stamp, startDelay = 140)
 
                 // Auto-dismiss in 3 seconds
                 handler.postDelayed({

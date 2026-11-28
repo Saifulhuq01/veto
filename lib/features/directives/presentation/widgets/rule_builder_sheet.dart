@@ -1,10 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/veto_colors.dart';
-import '../../../../core/widgets/glass_panel.dart';
-import '../../../../core/widgets/glass_button.dart';
+import '../../../../core/widgets/veto_card.dart';
+import '../../../../core/widgets/veto_button.dart';
 import '../../../../bridge/veto_method_channel.dart';
+import '../../../../core/icons/veto_glyphs.dart';
 
 /// Rule Builder sheet — create custom deep block rules (target specific UI elements in apps).
 class RuleBuilderSheet extends ConsumerStatefulWidget {
@@ -15,7 +15,7 @@ class RuleBuilderSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => const RuleBuilderSheet(),
     );
   }
@@ -58,14 +58,12 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         decoration: const BoxDecoration(
-          color: Color(0xFA05050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -83,7 +81,7 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                   width: 48,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: VetoColors.bone.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -93,10 +91,11 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                 'CREATE DEEP BLOCK RULE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontFamily: 'BigShoulders',
+                  fontSize: 23,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 2.0,
+                  color: VetoColors.bone,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 8),
@@ -105,7 +104,7 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.5),
+                  color: VetoColors.bone.withValues(alpha: 0.5),
                 ),
               ),
               const SizedBox(height: 24),
@@ -114,8 +113,9 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
               const Text(
                 'STEP 1: TARGET APP',
                 style: TextStyle(
+                  fontFamily: 'PlexMono',
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: VetoColors.onSurfaceVariant,
                   letterSpacing: 1.5,
                 ),
@@ -127,7 +127,7 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                       color: VetoColors.secondary),
                 )
               else
-                GlassPanel(
+                VetoCard(
                   borderRadius: 14,
                   blurSigma: 16,
                   fillOpacity: 0.04,
@@ -138,12 +138,12 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                     hint: Text(
                       'Select an app',
                       style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.4)),
+                          color: VetoColors.bone.withValues(alpha: 0.4)),
                     ),
                     isExpanded: true,
-                    dropdownColor: const Color(0xFF131319),
+                    dropdownColor: VetoColors.inkRaised,
                     underline: const SizedBox.shrink(),
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    style: const TextStyle(color: VetoColors.bone, fontSize: 14),
                     items: _installedApps.map((app) {
                       return DropdownMenuItem<String>(
                         value: app['packageName'],
@@ -163,14 +163,15 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
               const Text(
                 'STEP 2: TEXT PATTERNS TO BLOCK',
                 style: TextStyle(
+                  fontFamily: 'PlexMono',
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: VetoColors.onSurfaceVariant,
                   letterSpacing: 1.5,
                 ),
               ),
               const SizedBox(height: 8),
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: 0.04,
@@ -182,11 +183,11 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                       child: TextField(
                         controller: _patternController,
                         style: const TextStyle(
-                            color: Colors.white, fontSize: 14),
+                            color: VetoColors.bone, fontSize: 14),
                         decoration: InputDecoration(
                           hintText: 'e.g. "Shorts", "Reels", "Stories"',
                           hintStyle: TextStyle(
-                              color: Colors.white
+                              color: VetoColors.bone
                                   .withValues(alpha: 0.3)),
                           border: InputBorder.none,
                         ),
@@ -203,7 +204,7 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                           });
                         }
                       },
-                      icon: const Icon(Icons.add_circle,
+                      icon: const Icon(VetoGlyphs.plusCircle,
                           color: VetoColors.secondary, size: 24),
                     ),
                   ],
@@ -218,9 +219,9 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                     return Chip(
                       label: Text(p,
                           style: const TextStyle(
-                              fontSize: 12, color: Colors.white)),
-                      deleteIcon: const Icon(Icons.close, size: 14),
-                      deleteIconColor: Colors.white54,
+                              fontSize: 12, color: VetoColors.bone)),
+                      deleteIcon: const Icon(VetoGlyphs.close, size: 14),
+                      deleteIconColor: VetoColors.bone54,
                       onDeleted: () =>
                           setState(() => _patterns.remove(p)),
                       backgroundColor: VetoColors.glassWhite10,
@@ -232,7 +233,7 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
               const SizedBox(height: 20),
 
               // Step 3: Test mode toggle
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: 0.03,
@@ -240,21 +241,21 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                     horizontal: 16, vertical: 8),
                 child: Row(
                   children: [
-                    const Icon(Icons.bug_report,
-                        color: Colors.amber, size: 18),
+                    const Icon(VetoGlyphs.code,
+                        color: VetoColors.amber, size: 18),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
                         'Test Mode (temporary)',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.white70,
+                          color: VetoColors.bone70,
                         ),
                       ),
                     ),
                     Switch(
                       value: _isTestMode,
-                      activeColor: Colors.amber,
+                      activeColor: VetoColors.amber,
                       onChanged: (val) =>
                           setState(() => _isTestMode = val),
                     ),
@@ -264,9 +265,9 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
               const SizedBox(height: 24),
 
               // Save button
-              GlassButton(
+              VetoButton(
                 label: 'Save Rule',
-                icon: Icons.save,
+                icon: VetoGlyphs.check,
                 onPressed: (_selectedPackage == null ||
                         _patterns.isEmpty)
                     ? null
@@ -291,16 +292,15 @@ class _RuleBuilderSheetState extends ConsumerState<RuleBuilderSheet> {
                 isExpanded: true,
               ),
               const SizedBox(height: 12),
-              GlassButton(
+              VetoButton(
                 label: 'Cancel',
-                variant: GlassButtonVariant.secondary,
+                variant: VetoButtonVariant.secondary,
                 onPressed: () => Navigator.pop(context),
                 isExpanded: true,
               ),
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }

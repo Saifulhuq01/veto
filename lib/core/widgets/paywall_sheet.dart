@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../theme/veto_colors.dart';
-import 'glass_panel.dart';
-import 'glass_button.dart';
+import 'veto_sheet.dart';
+import 'veto_card.dart';
+import 'veto_button.dart';
 import '../../features/dashboard/providers/subscription_provider.dart';
+import '../../core/icons/veto_glyphs.dart';
 
 class PaywallSheet extends ConsumerWidget {
   const PaywallSheet({super.key, this.customMessage});
@@ -16,7 +18,7 @@ class PaywallSheet extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => PaywallSheet(customMessage: customMessage),
     );
   }
@@ -25,7 +27,7 @@ class PaywallSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFA05050A),
+        color: VetoColors.sheet,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(
           top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -42,7 +44,7 @@ class PaywallSheet extends ConsumerWidget {
               width: 48,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: VetoColors.bone.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -50,13 +52,7 @@ class PaywallSheet extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Glowing Crown
-          const Center(
-            child: Icon(
-              Icons.workspace_premium,
-              color: VetoColors.secondary,
-              size: 48,
-            ),
-          ).animate().scale(delay: 200.ms, duration: 400.ms, curve: Curves.elasticOut),
+          const SheetEmblem(icon: VetoGlyphs.crown, color: VetoColors.amber),
           const SizedBox(height: 16),
 
           // Header
@@ -66,7 +62,7 @@ class PaywallSheet extends ConsumerWidget {
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: Colors.white,
+              color: VetoColors.bone,
               letterSpacing: 2.0,
             ),
           ),
@@ -77,39 +73,39 @@ class PaywallSheet extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
-              color: Colors.white.withValues(alpha: 0.65),
+              color: VetoColors.bone.withValues(alpha: 0.65),
               height: 1.4,
             ),
           ),
           const SizedBox(height: 28),
 
           // Features List
-          const GlassPanel(
+          const VetoCard(
             borderRadius: 18,
             blurSigma: 32,
             padding: EdgeInsets.all(20),
             child: Column(
               children: [
                 _FeatureRow(
-                  icon: Icons.dashboard_customize,
+                  icon: VetoGlyphs.grid,
                   title: 'Unlimited Focus Profiles',
                   subtitle: 'Create profiles for Deep Work, Gym, Sleep, etc.',
                 ),
                 SizedBox(height: 16),
                 _FeatureRow(
-                  icon: Icons.vpn_lock,
+                  icon: VetoGlyphs.globe,
                   title: 'Local VPN Website Blocker',
                   subtitle: 'Filter distracting URLs safely with local DNS proxy.',
                 ),
                 SizedBox(height: 16),
                 _FeatureRow(
-                  icon: Icons.bar_chart,
+                  icon: VetoGlyphs.stats,
                   title: 'Weekly Focus Report',
                   subtitle: 'Inspect consecutive streaks and screen time saved.',
                 ),
                 SizedBox(height: 16),
                 _FeatureRow(
-                  icon: Icons.calendar_month,
+                  icon: VetoGlyphs.calendar,
                   title: 'Planner Calendar Scheduling',
                   subtitle: 'Auto-engage focus timer via scheduled alarms.',
                 ),
@@ -126,7 +122,7 @@ class PaywallSheet extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: VetoColors.bone,
                 ),
               ),
               SizedBox(height: 4),
@@ -142,7 +138,7 @@ class PaywallSheet extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Actions
-          GlassButton(
+          VetoButton(
             label: 'Unlock Veto Pro',
             color: VetoColors.secondaryContainer,
             onPressed: () async {
@@ -151,7 +147,7 @@ class PaywallSheet extends ConsumerWidget {
                 Navigator.of(context).pop();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('🎉 Veto Pro Activated! Enjoy full access.'),
+                    content: Text('Veto Pro is on. Everything is unlocked.'),
                     backgroundColor: VetoColors.emeraldActive,
                   ),
                 );
@@ -166,7 +162,7 @@ class PaywallSheet extends ConsumerWidget {
             child: Text(
               'Maybe Later',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.5),
+                color: VetoColors.bone.withValues(alpha: 0.5),
                 fontSize: 14,
               ),
             ),
@@ -218,7 +214,7 @@ class _FeatureRow extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: VetoColors.bone,
                 ),
               ),
               const SizedBox(height: 2),

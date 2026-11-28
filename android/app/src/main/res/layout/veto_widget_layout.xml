@@ -26,7 +26,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="VETO"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEE7DB"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.15" />
@@ -35,7 +35,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text=" FOCUS"
-                android:textColor="#80FFFFFF"
+                android:textColor="#A39B8F"
                 android:textSize="11sp"
                 android:textStyle="normal"
                 android:letterSpacing="0.1" />
@@ -67,8 +67,8 @@
                 android:id="@+id/widget_status_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Inactive"
-                android:textColor="#99FFFFFF"
+                android:text="Ready"
+                android:textColor="#A39B8F"
                 android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -104,8 +104,8 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="⏱ SCREEN TIME"
-                android:textColor="#80FFFFFF"
+                android:text="SCREEN TIME"
+                android:textColor="#A39B8F"
                 android:textSize="8sp"
                 android:letterSpacing="0.05"
                 android:textStyle="bold" />
@@ -115,7 +115,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="--"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEE7DB"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:layout_marginTop="3dp" />
@@ -135,8 +135,8 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="🛡 ACTIVE RULES"
-                android:textColor="#80FFFFFF"
+                android:text="ACTIVE RULES"
+                android:textColor="#A39B8F"
                 android:textSize="8sp"
                 android:letterSpacing="0.05"
                 android:textStyle="bold" />
@@ -146,7 +146,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="--"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEE7DB"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:layout_marginTop="3dp" />
@@ -158,8 +158,8 @@
         android:id="@+id/widget_button"
         android:layout_width="match_parent"
         android:layout_height="36dp"
-        android:text="Engage Lockdown"
-        android:textColor="#05050A"
+        android:text="Engage lockdown"
+        android:textColor="#0C0B0A"
         android:background="@drawable/widget_button_background"
         android:textSize="11sp"
         android:textStyle="bold"

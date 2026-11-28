@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/theme/veto_colors.dart';
-import '../../../../core/widgets/glass_panel.dart';
-import '../../../../core/widgets/glass_button.dart';
+import '../../../../core/widgets/veto_card.dart';
+import '../../../../core/widgets/veto_button.dart';
+import '../../../../core/icons/veto_glyphs.dart';
 
 /// Block screen theme options.
 enum BlockScreenTheme {
@@ -108,7 +108,7 @@ class BlockScreenCustomizer extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => const BlockScreenCustomizer(),
     );
   }
@@ -117,11 +117,9 @@ class BlockScreenCustomizer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(blockScreenProvider);
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         decoration: const BoxDecoration(
-          color: Color(0xFA05050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -138,7 +136,7 @@ class BlockScreenCustomizer extends ConsumerWidget {
                 width: 48,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: VetoColors.bone.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -148,10 +146,11 @@ class BlockScreenCustomizer extends ConsumerWidget {
               'BLOCK SCREEN STYLE',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 18,
+                fontFamily: 'BigShoulders',
+                fontSize: 23,
                 fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: 2.0,
+                color: VetoColors.bone,
+                letterSpacing: 0.6,
               ),
             ),
             const SizedBox(height: 8),
@@ -160,7 +159,7 @@ class BlockScreenCustomizer extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.5),
+                color: VetoColors.bone.withValues(alpha: 0.5),
               ),
             ),
             const SizedBox(height: 24),
@@ -172,7 +171,7 @@ class BlockScreenCustomizer extends ConsumerWidget {
                   onTap: () => ref
                       .read(blockScreenProvider.notifier)
                       .setTheme(theme),
-                  child: GlassPanel(
+                  child: VetoCard(
                     borderRadius: 14,
                     blurSigma: 16,
                     fillOpacity: isSelected ? 0.1 : 0.04,
@@ -185,11 +184,11 @@ class BlockScreenCustomizer extends ConsumerWidget {
                       children: [
                         Icon(
                           isSelected
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
+                              ? VetoGlyphs.ringDot
+                              : VetoGlyphs.ring,
                           color: isSelected
                               ? VetoColors.secondary
-                              : Colors.white30,
+                              : VetoColors.bone30,
                           size: 22,
                         ),
                         const SizedBox(width: 14),
@@ -203,8 +202,8 @@ class BlockScreenCustomizer extends ConsumerWidget {
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: isSelected
-                                      ? Colors.white
-                                      : Colors.white70,
+                                      ? VetoColors.bone
+                                      : VetoColors.bone70,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -212,7 +211,7 @@ class BlockScreenCustomizer extends ConsumerWidget {
                                 theme.description,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.white.withValues(alpha: 0.4),
+                                  color: VetoColors.bone.withValues(alpha: 0.4),
                                 ),
                               ),
                             ],
@@ -225,15 +224,14 @@ class BlockScreenCustomizer extends ConsumerWidget {
               );
             }),
             const SizedBox(height: 16),
-            GlassButton(
+            VetoButton(
               label: 'Done',
-              variant: GlassButtonVariant.secondary,
+              variant: VetoButtonVariant.secondary,
               onPressed: () => Navigator.pop(context),
               isExpanded: true,
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }

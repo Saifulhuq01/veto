@@ -6,7 +6,10 @@ import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_button.dart';
+import '../../../core/widgets/veto_button.dart';
+import '../../../core/icons/veto_glyphs.dart';
+import '../../../core/widgets/veto_stamp.dart';
+import '../../../core/widgets/veto_card.dart';
 
 /// Generates a shareable focus card image and shares via system share sheet.
 class ShareCardGenerator extends ConsumerStatefulWidget {
@@ -31,7 +34,7 @@ class ShareCardGenerator extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => ShareCardGenerator(
         focusMinutes: focusMinutes,
         streakCount: streakCount,
@@ -68,7 +71,7 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
 
       await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'I completed ${widget.focusMinutes} minutes of deep focus with Veto! 🔥 ${widget.streakCount}-day streak.',
+        text: 'I completed ${widget.focusMinutes} minutes of deep focus with Veto. ${widget.streakCount}-day streak.',
       );
     } catch (e) {
       if (mounted) {
@@ -88,7 +91,7 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFA05050A),
+        color: VetoColors.sheet,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(
           top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -105,7 +108,7 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
               width: 48,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: VetoColors.bone.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -115,10 +118,11 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
             'SHARE YOUR FOCUS',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 16,
+              fontFamily: 'BigShoulders',
+              fontSize: 21,
               fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: 2.0,
+              color: VetoColors.bone,
+              letterSpacing: 0.6,
             ),
           ),
           const SizedBox(height: 20),
@@ -127,113 +131,97 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
           Center(
             child: RepaintBoundary(
               key: _cardKey,
+              // A focus receipt: ink paper, perforated edges, a vermilion stamp.
               child: Container(
-                width: 280,
-                padding: const EdgeInsets.all(28),
+                width: 290,
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF0A0A14),
-                      Color(0xFF131328),
-                      Color(0xFF0A0A14),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: VetoColors.secondary.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                          VetoColors.orbIndigo.withValues(alpha: 0.2),
-                      blurRadius: 32,
-                      spreadRadius: 0,
-                    ),
-                  ],
+                  color: VetoColors.ink,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: VetoColors.ruleStrong),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Logo
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const RadialGradient(
-                          colors: [
-                            VetoColors.secondary,
-                            VetoColors.orbIndigo,
-                          ],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: VetoColors.secondary
-                                .withValues(alpha: 0.3),
-                            blurRadius: 16,
-                          ),
-                        ],
-                      ),
-                      child: const Icon(Icons.shield,
-                          color: Colors.white, size: 24),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'VETO',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: VetoColors.secondary,
-                        letterSpacing: 4.0,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      '${widget.focusMinutes}',
-                      style: const TextStyle(
-                        fontSize: 52,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        height: 1,
-                      ),
-                    ),
-                    Text(
-                      'MINUTES OF DEEP FOCUS',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white.withValues(alpha: 0.5),
-                        letterSpacing: 2.0,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        _MiniStat(
-                            label: 'PROFILE',
-                            value: widget.profileName),
-                        const SizedBox(width: 24),
-                        _MiniStat(
-                            label: 'STREAK',
-                            value: '${widget.streakCount} days'),
+                        const Text(
+                          'VETO',
+                          style: TextStyle(
+                            fontFamily: 'BigShoulders',
+                            fontSize: 26,
+                            height: 1,
+                            fontWeight: FontWeight.w900,
+                            color: VetoColors.bone,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _receiptDate(),
+                          style: const TextStyle(
+                            fontFamily: 'PlexMono',
+                            fontSize: 10,
+                            color: VetoColors.boneFaint,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    Container(
-                      height: 1,
-                      color: Colors.white.withValues(alpha: 0.08),
+                    const SizedBox(height: 14),
+                    const PerforatedRule(),
+                    const SizedBox(height: 18),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${widget.focusMinutes}',
+                                style: const TextStyle(
+                                  fontFamily: 'BigShoulders',
+                                  fontSize: 80,
+                                  fontWeight: FontWeight.w900,
+                                  color: VetoColors.bone,
+                                  height: 0.9,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              const Text(
+                                'MINUTES, NO EXCEPTIONS',
+                                style: TextStyle(
+                                  fontFamily: 'PlexMono',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: VetoColors.boneDim,
+                                  letterSpacing: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const VetoStamp(word: 'KEPT', size: 92, color: VetoColors.veto, angle: -0.22),
+                      ],
                     ),
+                    const SizedBox(height: 18),
+                    const PerforatedRule(),
                     const SizedBox(height: 12),
-                    Text(
-                      'Focus. Protect. Achieve.',
+                    _ReceiptLine(label: 'PROFILE', value: widget.profileName),
+                    _ReceiptLine(label: 'STREAK', value: '${widget.streakCount} DAYS'),
+                    const SizedBox(height: 12),
+                    const PerforatedRule(),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Say no to the scroll.',
                       style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.white.withValues(alpha: 0.3),
-                        fontStyle: FontStyle.italic,
+                        fontFamily: 'BigShoulders',
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: VetoColors.veto,
+                        letterSpacing: 0.4,
                       ),
                     ),
                   ],
@@ -243,16 +231,16 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
           ),
           const SizedBox(height: 24),
 
-          GlassButton(
-            label: _isSharing ? 'Sharing...' : 'Share Card',
-            icon: Icons.share,
+          VetoButton(
+            label: _isSharing ? 'Sharing…' : 'Share receipt',
+            icon: VetoGlyphs.share,
             onPressed: _isSharing ? null : _shareCard,
             isExpanded: true,
           ),
           const SizedBox(height: 12),
-          GlassButton(
+          VetoButton(
             label: 'Close',
-            variant: GlassButtonVariant.secondary,
+            variant: VetoButtonVariant.secondary,
             onPressed: () => Navigator.pop(context),
             isExpanded: true,
           ),
@@ -262,34 +250,29 @@ class _ShareCardGeneratorState extends ConsumerState<ShareCardGenerator> {
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value});
+String _receiptDate() {
+  final d = DateTime.now();
+  const m = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  return '${d.day.toString().padLeft(2, '0')} ${m[d.month - 1]} ${d.year}';
+}
+
+class _ReceiptLine extends StatelessWidget {
+  const _ReceiptLine({required this.label, required this.value});
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 8,
-            fontWeight: FontWeight.bold,
-            color: Colors.white.withValues(alpha: 0.3),
-            letterSpacing: 1.5,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-      ],
+    const style = TextStyle(fontFamily: 'PlexMono', fontSize: 11, letterSpacing: 1.2);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Text(label, style: style.copyWith(color: VetoColors.boneFaint)),
+          const Spacer(),
+          Text(value.toUpperCase(), style: style.copyWith(color: VetoColors.bone, fontWeight: FontWeight.w600)),
+        ],
+      ),
     );
   }
 }

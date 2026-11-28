@@ -1,14 +1,14 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../bridge/veto_method_channel.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_panel.dart';
-import '../../../core/widgets/glass_toggle.dart';
-import '../../../core/widgets/glass_button.dart';
+import '../../../core/widgets/veto_card.dart';
+import '../../../core/widgets/veto_toggle.dart';
+import '../../../core/widgets/veto_button.dart';
 import '../providers/directives_provider.dart';
 import '../../dashboard/providers/subscription_provider.dart';
 import '../../../core/widgets/paywall_sheet.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 
 /// System Directives screen — configure app limits and deep blocking rules.
@@ -33,21 +33,21 @@ class DirectivesScreen extends ConsumerWidget {
             Text(
               'System Directives',
               style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
+                    color: VetoColors.bone,
+                    fontWeight: FontWeight.w900,
                   ),
             ),
             const SizedBox(height: 8),
             Text(
               'Configure application limits and deep blocking rules.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: VetoColors.bone.withValues(alpha: 0.6),
                   ),
             ),
             const SizedBox(height: 24),
 
             // ── Master Switch ──
-            GlassPanel(
+            VetoCard(
               borderRadius: 16,
               blurSigma: 32,
               padding: const EdgeInsets.all(20),
@@ -63,7 +63,7 @@ class DirectivesScreen extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: VetoColors.bone,
                           ),
                         ),
                         SizedBox(height: 4),
@@ -78,7 +78,7 @@ class DirectivesScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  GlassToggle(
+                  VetoToggle(
                     value: masterEnabled,
                     onChanged: (val) {
                       ref.read(systemDirectivesEnabledProvider.notifier).toggle();
@@ -95,7 +95,7 @@ class DirectivesScreen extends ConsumerWidget {
               children: [
                 const _SectionLabel(label: 'LIMITS'),
                 IconButton(
-                  icon: const Icon(Icons.add, color: Colors.white),
+                  icon: const Icon(VetoGlyphs.plus, color: VetoColors.bone),
                   tooltip: 'Add App Limit',
                   onPressed: () {
                     final isPro = ref.read(subscriptionProvider);
@@ -115,7 +115,7 @@ class DirectivesScreen extends ConsumerWidget {
             if (directives.appLimits.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: GlassPanel(
+                child: VetoCard(
                   borderRadius: 16,
                   blurSigma: 24,
                   padding: const EdgeInsets.all(24),
@@ -124,7 +124,7 @@ class DirectivesScreen extends ConsumerWidget {
                       'No application limits configured.',
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.white.withValues(alpha: 0.4),
+                        color: VetoColors.bone.withValues(alpha: 0.4),
                       ),
                     ),
                   ),
@@ -141,7 +141,7 @@ class DirectivesScreen extends ConsumerWidget {
             // ── Deep Blocks Section ──
             const _SectionLabel(label: 'DEEP BLOCKS'),
             const SizedBox(height: 16),
-            GlassPanel(
+            VetoCard(
               borderRadius: 16,
               blurSigma: 48,
               child: Column(
@@ -166,9 +166,8 @@ class DirectivesScreen extends ConsumerWidget {
                                 ),
                               ),
                               child: Icon(
-                                IconData(rule.iconData,
-                                    fontFamily: 'MaterialIcons'),
-                                color: Colors.white.withValues(alpha: 0.8),
+                                VetoGlyphs.fromCode(rule.iconData),
+                                color: VetoColors.bone.withValues(alpha: 0.8),
                                 size: 20,
                               ),
                             ),
@@ -184,7 +183,7 @@ class DirectivesScreen extends ConsumerWidget {
                                         .textTheme
                                         .bodyMedium
                                         ?.copyWith(
-                                          color: Colors.white,
+                                          color: VetoColors.bone,
                                           fontWeight: FontWeight.w500,
                                         ),
                                   ),
@@ -193,14 +192,14 @@ class DirectivesScreen extends ConsumerWidget {
                                     rule.packageName,
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.white.withValues(alpha: 0.4),
+                                      color: VetoColors.bone.withValues(alpha: 0.4),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             // Toggle
-                            GlassToggle(
+                            VetoToggle(
                               value: rule.isActive,
                               onChanged: (_) {
                                 ref
@@ -214,7 +213,7 @@ class DirectivesScreen extends ConsumerWidget {
                       if (!isLast)
                         Divider(
                           height: 1,
-                          color: Colors.white.withValues(alpha: 0.05),
+                          color: VetoColors.bone.withValues(alpha: 0.05),
                           indent: 16,
                           endIndent: 16,
                         ),
@@ -229,13 +228,13 @@ class DirectivesScreen extends ConsumerWidget {
             // ── Controls Section ──
             const _SectionLabel(label: 'CONTROLS'),
             const SizedBox(height: 16),
-            GlassPanel(
+            VetoCard(
               borderRadius: 16,
               blurSigma: 48,
               child: Column(
                 children: [
                   _ControlRow(
-                    icon: Icons.public,
+                    icon: VetoGlyphs.globe,
                     label: 'Block Websites',
                     subtitle: websitesEnabled
                         ? '$blockedSitesCount domains blocked'
@@ -251,16 +250,16 @@ class DirectivesScreen extends ConsumerWidget {
                   ),
                   Divider(
                     height: 1,
-                    color: Colors.white.withValues(alpha: 0.05),
+                    color: VetoColors.bone.withValues(alpha: 0.05),
                     indent: 16,
                     endIndent: 16,
                   ),
                   _ControlRow(
-                    icon: Icons.notifications_off,
+                    icon: VetoGlyphs.bellOff,
                     label: 'Block Notifications',
                     subtitle: 'Mute incoming alerts using native DND',
                     onTap: () => _toggleNotificationsBlocking(context, ref),
-                    trailing: GlassToggle(
+                    trailing: VetoToggle(
                       value: notificationsEnabled,
                       onChanged: (_) => _toggleNotificationsBlocking(context, ref),
                     ),
@@ -280,7 +279,7 @@ class DirectivesScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.6),
       builder: (context) => const _AddLimitSheet(),
     );
   }
@@ -290,7 +289,7 @@ class DirectivesScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.6),
       builder: (context) => const _BlockWebsitesSheet(),
     );
   }
@@ -305,7 +304,7 @@ class DirectivesScreen extends ConsumerWidget {
         context: context,
         builder: (context) => AlertDialog(
           backgroundColor: VetoColors.surface,
-          title: const Text('Permission Required', style: TextStyle(color: Colors.white)),
+          title: const Text('Permission Required', style: TextStyle(color: VetoColors.bone)),
           content: const Text(
             'Veto needs "Do Not Disturb Access" permission to mute alerts and block notifications during focus times.',
             style: TextStyle(color: VetoColors.onSurfaceVariant),
@@ -313,7 +312,7 @@ class DirectivesScreen extends ConsumerWidget {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel', style: TextStyle(color: Colors.white30)),
+              child: const Text('Cancel', style: TextStyle(color: VetoColors.bone30)),
             ),
             TextButton(
               onPressed: () async {
@@ -333,21 +332,12 @@ class _SectionLabel extends StatelessWidget {
   const _SectionLabel({required this.label});
   final String label;
 
+  static const _order = ['LIMITS', 'DEEP BLOCKS', 'CONTROLS'];
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: Colors.white.withValues(alpha: 0.7),
-          letterSpacing: 2.0,
-          height: 20 / 14,
-        ),
-      ),
-    );
+    final i = _order.indexOf(label);
+    return SectionLabel(label, index: i < 0 ? null : i + 1);
   }
 }
 
@@ -357,7 +347,7 @@ class _AppLimitCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return GlassPanel(
+    return VetoCard(
       borderRadius: 16,
       blurSigma: 48,
       padding: const EdgeInsets.all(16),
@@ -374,8 +364,8 @@ class _AppLimitCard extends ConsumerWidget {
               ),
             ),
             child: Icon(
-              Icons.apps,
-              color: limit.isActive ? Colors.white : Colors.white24,
+              VetoGlyphs.grid,
+              color: limit.isActive ? VetoColors.bone : VetoColors.bone24,
               size: 24,
             ),
           ),
@@ -387,7 +377,7 @@ class _AppLimitCard extends ConsumerWidget {
                 Text(
                   limit.appName,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: limit.isActive ? Colors.white : Colors.white38,
+                        color: limit.isActive ? VetoColors.bone : VetoColors.bone38,
                         fontWeight: FontWeight.w500,
                         decoration: limit.isActive ? null : TextDecoration.lineThrough,
                       ),
@@ -398,14 +388,14 @@ class _AppLimitCard extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: limit.isActive ? Colors.white.withValues(alpha: 0.5) : Colors.white24,
+                    color: limit.isActive ? VetoColors.bone.withValues(alpha: 0.5) : VetoColors.bone24,
                     height: 16 / 12,
                   ),
                 ),
               ],
             ),
           ),
-          GlassToggle(
+          VetoToggle(
             value: limit.isActive,
             onChanged: (_) {
               ref.read(directivesProvider.notifier).toggleAppLimit(limit.id);
@@ -421,7 +411,7 @@ class _AppLimitCard extends ConsumerWidget {
               border: Border.all(color: VetoColors.glassBorder),
             ),
             child: IconButton(
-              icon: const Icon(Icons.delete_outline, color: VetoColors.error, size: 18),
+              icon: const Icon(VetoGlyphs.trash, color: VetoColors.error, size: 18),
               padding: EdgeInsets.zero,
               onPressed: () {
                 ref.read(directivesProvider.notifier).deleteAppLimit(limit.id);
@@ -468,7 +458,7 @@ class _ControlRow extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  color: Colors.white.withValues(alpha: 0.8),
+                  color: VetoColors.bone.withValues(alpha: 0.8),
                   size: 20,
                 ),
               ),
@@ -480,7 +470,7 @@ class _ControlRow extends StatelessWidget {
                     Text(
                       label,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.white,
+                            color: VetoColors.bone,
                             fontWeight: FontWeight.w500,
                           ),
                     ),
@@ -489,7 +479,7 @@ class _ControlRow extends StatelessWidget {
                       subtitle,
                       style: TextStyle(
                         fontSize: 10,
-                        color: Colors.white.withValues(alpha: 0.4),
+                        color: VetoColors.bone.withValues(alpha: 0.4),
                       ),
                     ),
                   ],
@@ -499,8 +489,8 @@ class _ControlRow extends StatelessWidget {
                 trailing!,
               ] else ...[
                 Icon(
-                  Icons.chevron_right,
-                  color: Colors.white.withValues(alpha: 0.5),
+                  VetoGlyphs.chevronRight,
+                  color: VetoColors.bone.withValues(alpha: 0.5),
                   size: 24,
                 ),
               ],
@@ -573,12 +563,10 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         margin: const EdgeInsets.only(top: 80),
         decoration: const BoxDecoration(
-          color: Color(0xD905050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1),
@@ -598,12 +586,12 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                   Text(
                     'Limit Application',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                          color: VetoColors.bone,
+                          fontWeight: FontWeight.w900,
                         ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white54),
+                    icon: const Icon(VetoGlyphs.close, color: VetoColors.bone54),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -611,7 +599,7 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
               const SizedBox(height: 20),
 
               if (!_hasUsagePermission) ...[
-                GlassPanel(
+                VetoCard(
                   borderRadius: 12,
                   blurSigma: 16,
                   fillOpacity: 0.1,
@@ -621,14 +609,14 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                     children: [
                       const Row(
                         children: [
-                          Icon(Icons.warning_amber_rounded, color: VetoColors.secondary),
+                          Icon(VetoGlyphs.warning, color: VetoColors.secondary),
                           SizedBox(width: 8),
                           Text(
                             'Permission Required',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: VetoColors.bone,
                             ),
                           ),
                         ],
@@ -640,7 +628,7 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                       ),
                       const SizedBox(height: 16),
                       Center(
-                        child: GlassButton(
+                        child: VetoButton(
                           label: 'Grant Usage Access',
                           onPressed: () async {
                             await VetoMethodChannel().requestUsageStatsPermission();
@@ -657,17 +645,17 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                 const SizedBox(
                   height: 250,
                   child: Center(
-                    child: CircularProgressIndicator(color: Colors.white),
+                    child: CircularProgressIndicator(color: VetoColors.bone),
                   ),
                 ),
               ] else ...[
                 TextField(
                   controller: _searchController,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: const TextStyle(color: VetoColors.bone, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Search installed apps...',
-                    hintStyle: const TextStyle(color: Colors.white30),
-                    prefixIcon: const Icon(Icons.search, color: Colors.white54, size: 20),
+                    hintStyle: const TextStyle(color: VetoColors.bone30),
+                    prefixIcon: const Icon(VetoGlyphs.search, color: VetoColors.bone54, size: 20),
                     contentPadding: const EdgeInsets.symmetric(vertical: 8),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -675,7 +663,7 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.white30),
+                      borderSide: const BorderSide(color: VetoColors.bone30),
                     ),
                   ),
                   onChanged: _filterApps,
@@ -694,16 +682,16 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.apps, color: Colors.white, size: 16),
+                        const Icon(VetoGlyphs.grid, color: VetoColors.bone, size: 16),
                         const SizedBox(width: 8),
                         Text(
                           _selectedApp!['appName']!,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                          style: const TextStyle(color: VetoColors.bone, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
                           onTap: () => setState(() => _selectedApp = null),
-                          child: const Icon(Icons.close, color: Colors.white54, size: 16),
+                          child: const Icon(VetoGlyphs.close, color: VetoColors.bone54, size: 16),
                         ),
                       ],
                     ),
@@ -722,7 +710,7 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: _filteredApps.length,
-                        separatorBuilder: (_, __) => Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
+                        separatorBuilder: (_, __) => Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1),
                         itemBuilder: (context, index) {
                           final app = _filteredApps[index];
                           final isSelected = _selectedApp != null && _selectedApp!['packageName'] == app['packageName'];
@@ -732,15 +720,15 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                             title: Text(
                               app['appName']!,
                               style: TextStyle(
-                                color: isSelected ? VetoColors.secondary : Colors.white,
+                                color: isSelected ? VetoColors.secondary : VetoColors.bone,
                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                               ),
                             ),
                             subtitle: Text(
                               app['packageName']!,
-                              style: const TextStyle(color: Colors.white30, fontSize: 10),
+                              style: const TextStyle(color: VetoColors.bone30, fontSize: 10),
                             ),
-                            trailing: isSelected ? const Icon(Icons.check, color: VetoColors.secondary, size: 16) : null,
+                            trailing: isSelected ? const Icon(VetoGlyphs.check, color: VetoColors.secondary, size: 16) : null,
                             onTap: () {
                               setState(() => _selectedApp = app);
                             },
@@ -755,17 +743,17 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                 TextFormField(
                   controller: _limitController,
                   keyboardType: TextInputType.number,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: VetoColors.bone),
                   decoration: InputDecoration(
                     labelText: 'Daily Limit (minutes)',
-                    labelStyle: const TextStyle(color: Colors.white60),
+                    labelStyle: const TextStyle(color: VetoColors.bone60),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: VetoColors.glassBorder),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.white30),
+                      borderSide: const BorderSide(color: VetoColors.bone30),
                     ),
                   ),
                   validator: (val) {
@@ -781,15 +769,15 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
                 Row(
                   children: [
                     Expanded(
-                      child: GlassButton(
+                      child: VetoButton(
                         label: 'Cancel',
-                        variant: GlassButtonVariant.secondary,
+                        variant: VetoButtonVariant.secondary,
                         onPressed: () => Navigator.pop(context),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: GlassButton(
+                      child: VetoButton(
                         label: 'Apply Limit',
                         onPressed: () {
                           if (_formKey.currentState!.validate() && _selectedApp != null) {
@@ -814,8 +802,7 @@ class _AddLimitSheetState extends ConsumerState<_AddLimitSheet> {
           ),
          ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -841,12 +828,10 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
     final isEnabled = ref.watch(blockWebsitesEnabledProvider);
     final blockedSites = ref.watch(blockedWebsitesProvider);
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         margin: const EdgeInsets.only(top: 100),
         decoration: const BoxDecoration(
-          color: Color(0xD905050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1),
@@ -864,12 +849,12 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                 Text(
                   'Block Websites',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                        color: VetoColors.bone,
+                        fontWeight: FontWeight.w900,
                       ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white54),
+                  icon: const Icon(VetoGlyphs.close, color: VetoColors.bone54),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -884,7 +869,7 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                   children: [
                     Text(
                       'Enforce Website Blocker',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                      style: TextStyle(color: VetoColors.bone, fontWeight: FontWeight.w600, fontSize: 14),
                     ),
                     SizedBox(height: 2),
                     Text(
@@ -893,7 +878,7 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                     ),
                   ],
                 ),
-                GlassToggle(
+                VetoToggle(
                   value: isEnabled,
                   onChanged: (val) {
                     ref.read(blockWebsitesEnabledProvider.notifier).toggle();
@@ -910,10 +895,10 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                 Expanded(
                   child: TextField(
                     controller: _domainController,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    style: const TextStyle(color: VetoColors.bone, fontSize: 14),
                     decoration: InputDecoration(
                       hintText: 'e.g. facebook.com',
-                      hintStyle: const TextStyle(color: Colors.white30),
+                      hintStyle: const TextStyle(color: VetoColors.bone30),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -921,7 +906,7 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.white30),
+                        borderSide: const BorderSide(color: VetoColors.bone30),
                       ),
                     ),
                   ),
@@ -942,7 +927,7 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                       child: const SizedBox(
                         width: 48,
                         height: 48,
-                        child: Icon(Icons.add, color: Colors.white),
+                        child: Icon(VetoGlyphs.plus, color: VetoColors.bone),
                       ),
                     ),
                   ),
@@ -953,7 +938,7 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
 
             const Text(
               'BLOCKED DOMAINS',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 1.5, color: Colors.white54),
+              style: TextStyle(fontFamily: 'PlexMono', fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: VetoColors.bone54),
             ),
             const SizedBox(height: 8),
             SizedBox(
@@ -970,20 +955,20 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
                       ? const Center(
                           child: Text(
                             'No websites blocked.',
-                            style: TextStyle(color: Colors.white24, fontSize: 12),
+                            style: TextStyle(color: VetoColors.bone24, fontSize: 12),
                           ),
                         )
                       : ListView.separated(
                           itemCount: blockedSites.length,
-                          separatorBuilder: (_, __) => Divider(color: Colors.white.withValues(alpha: 0.05), height: 1),
+                          separatorBuilder: (_, __) => Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1),
                           itemBuilder: (context, index) {
                             final domain = blockedSites[index];
                             return ListTile(
                               dense: true,
                               visualDensity: VisualDensity.compact,
-                              title: Text(domain, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                              title: Text(domain, style: const TextStyle(color: VetoColors.bone, fontSize: 13)),
                               trailing: IconButton(
-                                icon: const Icon(Icons.delete_outline, color: VetoColors.error, size: 16),
+                                icon: const Icon(VetoGlyphs.trash, color: VetoColors.error, size: 16),
                                 onPressed: () {
                                   ref.read(blockedWebsitesProvider.notifier).removeWebsite(domain);
                                 },
@@ -997,7 +982,6 @@ class _BlockWebsitesSheetState extends ConsumerState<_BlockWebsitesSheet> {
           ],
         ),
        ),
-      ),
-    );
+      );
   }
 }

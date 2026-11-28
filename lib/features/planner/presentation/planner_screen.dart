@@ -1,13 +1,13 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/veto_colors.dart';
-import '../../../core/widgets/glass_button.dart';
-import '../../../core/widgets/glass_panel.dart';
+import '../../../core/widgets/veto_button.dart';
+import '../../../core/widgets/veto_card.dart';
 import '../providers/planner_provider.dart';
 import '../../dashboard/providers/subscription_provider.dart';
 import '../../../core/widgets/paywall_sheet.dart';
+import '../../../core/icons/veto_glyphs.dart';
 
 
 /// Provider to track currently selected date
@@ -111,7 +111,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
             Text(
               'Schedule',
               style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                    color: Colors.white,
+                    color: VetoColors.bone,
                   ),
             ),
             const SizedBox(height: 4),
@@ -157,14 +157,14 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
               const Center(
                 child: Padding(
                   padding: EdgeInsets.all(40.0),
-                  child: CircularProgressIndicator(color: Colors.white),
+                  child: CircularProgressIndicator(color: VetoColors.bone),
                 ),
               )
             else if (filteredSchedules.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 40),
                 child: Center(
-                  child: GlassPanel(
+                  child: VetoCard(
                     borderRadius: 16,
                     blurSigma: 24,
                     padding: const EdgeInsets.all(32),
@@ -172,8 +172,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.calendar_today_outlined,
-                          color: Colors.white.withValues(alpha: 0.3),
+                          VetoGlyphs.calendar,
+                          color: VetoColors.bone.withValues(alpha: 0.3),
                           size: 48,
                         ),
                         const SizedBox(height: 16),
@@ -182,7 +182,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.8),
+                            color: VetoColors.bone.withValues(alpha: 0.8),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -191,7 +191,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.5),
+                            color: VetoColors.bone.withValues(alpha: 0.5),
                           ),
                         ),
                       ],
@@ -289,8 +289,8 @@ class _CalendarStrip extends ConsumerWidget {
                     color: isSelected
                         ? VetoColors.secondary.withValues(alpha: 0.5)
                         : (isToday
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : Colors.white.withValues(alpha: 0.05)),
+                            ? VetoColors.bone.withValues(alpha: 0.2)
+                            : VetoColors.bone.withValues(alpha: 0.05)),
                   ),
                   boxShadow: isSelected
                       ? [
@@ -309,11 +309,12 @@ class _CalendarStrip extends ConsumerWidget {
                     Text(
                       dayLabel,
                       style: TextStyle(
+                        fontFamily: 'PlexMono',
                         fontSize: 10,
                         fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.w500,
                         color: isSelected
                             ? VetoColors.secondary
-                            : (isToday ? Colors.white : VetoColors.onSurfaceVariant),
+                            : (isToday ? VetoColors.bone : VetoColors.onSurfaceVariant),
                         letterSpacing: 1.0,
                       ),
                     ),
@@ -324,7 +325,7 @@ class _CalendarStrip extends ConsumerWidget {
                         fontSize: 22,
                         fontWeight: isSelected || isToday ? FontWeight.bold : FontWeight.w600,
                         color: isSelected
-                            ? Colors.white
+                            ? VetoColors.bone
                             : (isToday ? VetoColors.secondary : VetoColors.onSurface),
                       ),
                     ),
@@ -356,7 +357,7 @@ class _TodayResetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
+    return VetoCard(
       borderRadius: 12,
       blurSigma: 24,
       padding: EdgeInsets.zero,
@@ -374,8 +375,8 @@ class _TodayResetButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.today_rounded,
-                    color: Colors.white,
+                    VetoGlyphs.calendar,
+                    color: VetoColors.bone,
                     size: 20,
                   ),
                   SizedBox(height: 4),
@@ -514,8 +515,8 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                         color: isActive
                             ? VetoColors.secondary.withValues(alpha: 0.6 + 0.4 * _pulseAnimation.value)
                             : (isFirst
-                                ? Colors.white.withValues(alpha: 0.4)
-                                : Colors.white.withValues(alpha: 0.2)),
+                                ? VetoColors.bone.withValues(alpha: 0.4)
+                                : VetoColors.bone.withValues(alpha: 0.2)),
                         boxShadow: isActive
                             ? [
                                 BoxShadow(
@@ -534,7 +535,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                   Expanded(
                     child: Container(
                       width: 1,
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: VetoColors.bone.withValues(alpha: 0.1),
                     ),
                   ),
               ],
@@ -554,12 +555,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(
-                          sigmaX: 48,
-                          sigmaY: 48,
-                        ),
-                        child: Container(
+                      child: Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
@@ -575,7 +571,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                                 : null,
                             color: isActive
                                 ? null
-                                : Colors.white.withValues(alpha: 0.05),
+                                : VetoColors.bone.withValues(alpha: 0.05),
                             border: Border.all(
                               color: isActive
                                   ? Color.lerp(
@@ -677,7 +673,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                                             borderRadius: BorderRadius.circular(9999),
                                             color: tagColor ?? VetoColors.glassWhite10,
                                             border: Border.all(
-                                              color: (tagTextColor ?? Colors.white)
+                                              color: (tagTextColor ?? VetoColors.bone)
                                                   .withValues(alpha: 0.3),
                                             ),
                                           ),
@@ -686,7 +682,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                                             style: TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w500,
-                                              color: tagTextColor ?? Colors.white,
+                                              color: tagTextColor ?? VetoColors.bone,
                                               height: 16 / 12,
                                             ),
                                           ),
@@ -695,7 +691,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                                       ],
                                       IconButton(
                                         icon: const Icon(
-                                          Icons.delete_outline,
+                                          VetoGlyphs.trash,
                                           color: VetoColors.error,
                                           size: 18,
                                         ),
@@ -718,7 +714,7 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                                     .textTheme
                                     .headlineMedium
                                     ?.copyWith(
-                                      color: Colors.white,
+                                      color: VetoColors.bone,
                                     ),
                               ),
                               const SizedBox(height: 8),
@@ -731,7 +727,6 @@ class _ScheduleCardState extends ConsumerState<_ScheduleCard> with SingleTickerP
                             ],
                           ),
                         ),
-                      ),
                     ),
                   );
                 },
@@ -750,9 +745,7 @@ class _NewScheduleButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(9999),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-        child: Material(
+      child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () => _showAddScheduleBottomSheet(context, ref),
@@ -763,7 +756,7 @@ class _NewScheduleButton extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(9999),
                 color: VetoColors.glassWhite10,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: VetoColors.bone.withValues(alpha: 0.2),
                 ),
                 boxShadow: const [
                   BoxShadow(
@@ -782,14 +775,14 @@ class _NewScheduleButton extends ConsumerWidget {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add, color: Colors.white, size: 20),
+                  Icon(VetoGlyphs.plus, color: VetoColors.bone, size: 20),
                   SizedBox(width: 8),
                   Text(
                     'New Schedule',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Colors.white,
+                      color: VetoColors.bone,
                       height: 20 / 14,
                     ),
                   ),
@@ -798,7 +791,6 @@ class _NewScheduleButton extends ConsumerWidget {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -812,7 +804,7 @@ class _NewScheduleButton extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.6),
       builder: (context) => const _AddScheduleSheet(),
     );
   }
@@ -876,10 +868,10 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: Colors.white,
-              onPrimary: Colors.black,
+              primary: VetoColors.bone,
+              onPrimary: VetoColors.ink,
               surface: VetoColors.surface,
-              onSurface: Colors.white,
+              onSurface: VetoColors.bone,
             ),
           ),
           child: child!,
@@ -913,10 +905,10 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
-              primary: Colors.white,
-              onPrimary: Colors.black,
+              primary: VetoColors.bone,
+              onPrimary: VetoColors.ink,
               surface: VetoColors.surface,
-              onSurface: Colors.white,
+              onSurface: VetoColors.bone,
             ),
           ),
           child: child!,
@@ -934,12 +926,10 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         margin: const EdgeInsets.only(top: 80),
         decoration: const BoxDecoration(
-          color: Color(0xD905050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1),
@@ -959,12 +949,12 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                     Text(
                       'Create Focus Block',
                       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                            color: VetoColors.bone,
+                            fontWeight: FontWeight.w900,
                           ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white54),
+                      icon: const Icon(VetoGlyphs.close, color: VetoColors.bone54),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -974,17 +964,17 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                 // Title Input
                 TextFormField(
                   controller: _titleController,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: VetoColors.bone),
                   decoration: InputDecoration(
                     labelText: 'Block Title',
-                    labelStyle: const TextStyle(color: Colors.white60),
+                    labelStyle: const TextStyle(color: VetoColors.bone60),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: VetoColors.glassBorder),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.white30),
+                      borderSide: const BorderSide(color: VetoColors.bone30),
                     ),
                   ),
                   validator: (val) {
@@ -998,24 +988,24 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                 TextFormField(
                   controller: _descController,
                   maxLines: 2,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: VetoColors.bone),
                   decoration: InputDecoration(
                     labelText: 'Description',
-                    labelStyle: const TextStyle(color: Colors.white60),
+                    labelStyle: const TextStyle(color: VetoColors.bone60),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: VetoColors.glassBorder),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Colors.white30),
+                      borderSide: const BorderSide(color: VetoColors.bone30),
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
 
                 // Date Selection
-                const Text('Schedule Date', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                const Text('Schedule Date', style: TextStyle(color: VetoColors.bone70, fontSize: 13)),
                 const SizedBox(height: 8),
                 InkWell(
                   onTap: _selectDate,
@@ -1031,9 +1021,9 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                       children: [
                         Text(
                           _formatDateDisplay(_selectedDate),
-                          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500),
+                          style: const TextStyle(color: VetoColors.bone, fontSize: 15, fontWeight: FontWeight.w500),
                         ),
-                        const Icon(Icons.calendar_month, color: VetoColors.secondary, size: 20),
+                        const Icon(VetoGlyphs.calendar, color: VetoColors.secondary, size: 20),
                       ],
                     ),
                   ),
@@ -1056,9 +1046,9 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Start Time', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                              const Text('Start Time', style: TextStyle(color: VetoColors.bone54, fontSize: 11)),
                               const SizedBox(height: 4),
-                              Text(_formatTime(_startTime), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+                              Text(_formatTime(_startTime), style: const TextStyle(color: VetoColors.bone, fontSize: 16, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -1078,9 +1068,9 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('End Time', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                              const Text('End Time', style: TextStyle(color: VetoColors.bone54, fontSize: 11)),
                               const SizedBox(height: 4),
-                              Text(_formatTime(_endTime), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+                              Text(_formatTime(_endTime), style: const TextStyle(color: VetoColors.bone, fontSize: 16, fontWeight: FontWeight.w500)),
                             ],
                           ),
                         ),
@@ -1091,7 +1081,7 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                 const SizedBox(height: 16),
 
                 // Tag Picker
-                const Text('Category Tag', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                const Text('Category Tag', style: TextStyle(color: VetoColors.bone70, fontSize: 13)),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -1134,7 +1124,7 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                         Text(
                           'Repeat Daily Until Month End',
                           style: TextStyle(
-                            color: Colors.white,
+                            color: VetoColors.bone,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1164,15 +1154,15 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
                 Row(
                   children: [
                     Expanded(
-                      child: GlassButton(
+                      child: VetoButton(
                         label: 'Cancel',
-                        variant: GlassButtonVariant.secondary,
+                        variant: VetoButtonVariant.secondary,
                         onPressed: () => Navigator.pop(context),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: GlassButton(
+                      child: VetoButton(
                         label: 'Create',
                         onPressed: () {
                           if (_formKey.currentState!.validate()) {
@@ -1230,7 +1220,6 @@ class _AddScheduleSheetState extends ConsumerState<_AddScheduleSheet> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

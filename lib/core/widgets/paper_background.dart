@@ -1,150 +1,95 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../theme/veto_colors.dart';
 import '../../features/dashboard/providers/timer_provider.dart';
 
-/// Animated atmospheric background — indigo + fuchsia orbs floating over
-/// dark obsidian canvas with subtle mesh dot overlay.
-/// In wind-down mode, shifts to a warm orange-amber sunset glow.
+/// The page everything sits on: warm ink-black paper with a faint grain.
 ///
-/// CRITICAL: This entire widget is wrapped in RepaintBoundary.
-/// The orb animations run via AnimationController — they do NOT cause
-/// child widgets (glass panels, timer) to repaint.
-class AmbientBackground extends ConsumerStatefulWidget {
-  const AmbientBackground({super.key});
+/// Motion here is *state*, not decoration: the paper stays still while you're
+/// idle. During a lockdown a vermilion glow rises from the bottom edge and
+/// breathes slowly (one breath ≈ 6 s — a calm breathing pace); in the final
+/// minutes it warms to amber, so you can feel the session ending.
+class PaperBackground extends ConsumerStatefulWidget {
+  const PaperBackground({super.key});
 
   @override
-  ConsumerState<AmbientBackground> createState() => _AmbientBackgroundState();
+  ConsumerState<PaperBackground> createState() => _PaperBackgroundState();
 }
 
-class _AmbientBackgroundState extends ConsumerState<AmbientBackground>
-    with TickerProviderStateMixin {
-  late final AnimationController _controller1;
-  late final AnimationController _controller2;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller1 = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 20),
-    )..repeat(reverse: true);
-
-    _controller2 = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 25),
-    )..repeat(reverse: true);
-  }
+class _PaperBackgroundState extends ConsumerState<PaperBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _breath = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
 
   @override
   void dispose() {
-    _controller1.dispose();
-    _controller2.dispose();
+    _breath.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final timerState = ref.watch(timerProvider);
-    final isWindDown = timerState.isWindDown;
+    final timer = ref.watch(timerProvider);
+    final locked = timer.isRunning && !timer.isPaused;
+    final tint = timer.isWindDown ? VetoColors.amber : VetoColors.veto;
 
-    final colorIndigo = isWindDown
-        ? const Color(0xFFFFB300) // Amber
-        : VetoColors.orbIndigo;
+    if (locked && !_breath.isAnimating) {
+      _breath.repeat(reverse: true);
+    } else if (!locked && _breath.isAnimating) {
+      _breath.stop();
+    }
 
-    final colorFuchsia = isWindDown
-        ? const Color(0xFFFF3D00) // Deep Orange
-        : VetoColors.orbFuchsia;
-
-    return SizedBox.expand(
-      child: ColoredBox(
-        color: VetoColors.canvasBase,
-        child: Stack(
-          children: [
-            // ── Indigo/Amber orb ──
-            AnimatedBuilder(
-              animation: _controller1,
-              builder: (context, child) {
-                final t = _controller1.value;
-                return Positioned(
-                  top: -100 + (t * 50),
-                  right: -100 - (t * 50),
-                  child: child!,
-                );
-              },
-              child: AnimatedContainer(
-                duration: const Duration(seconds: 2),
-                width: 450,
-                height: 450,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: VetoColors.ink),
+        AnimatedOpacity(
+          duration: const Duration(milliseconds: 1200),
+          curve: Curves.easeInOut,
+          opacity: locked ? 1 : 0,
+          child: AnimatedBuilder(
+            animation: _breath,
+            builder: (context, _) {
+              final t = Curves.easeInOut.transform(_breath.value);
+              return DecoratedBox(
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
                   gradient: RadialGradient(
+                    center: const Alignment(0, 1.35),
+                    radius: 1.15 + 0.1 * t,
                     colors: [
-                      colorIndigo.withValues(alpha: 0.35),
-                      colorIndigo.withValues(alpha: 0.0),
+                      tint.withValues(alpha: 0.20 + 0.08 * t),
+                      tint.withValues(alpha: 0.05),
+                      tint.withValues(alpha: 0),
                     ],
+                    stops: const [0, 0.45, 1],
                   ),
                 ),
-              ),
-            ),
-            // ── Fuchsia/Orange orb ──
-            AnimatedBuilder(
-              animation: _controller2,
-              builder: (context, child) {
-                final t = _controller2.value;
-                return Positioned(
-                  bottom: -150 + (t * 50),
-                  left: -150 - (t * 50),
-                  child: child!,
-                );
-              },
-              child: AnimatedContainer(
-                duration: const Duration(seconds: 2),
-                width: 550,
-                height: 550,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      colorFuchsia.withValues(alpha: 0.25),
-                      colorFuchsia.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            // ── Mesh dot overlay ──
-            Positioned.fill(
-              child: Opacity(
-                opacity: 0.03,
-                child: CustomPaint(
-                  painter: _MeshDotPainter(),
-                ),
-              ),
-            ),
-          ],
+              );
+            },
+          ),
         ),
-      ),
+        const RepaintBoundary(child: CustomPaint(painter: _GrainPainter())),
+      ],
     );
   }
 }
 
+/// Static film grain — painted once and cached by the RepaintBoundary.
+class _GrainPainter extends CustomPainter {
+  const _GrainPainter();
 
-
-class _MeshDotPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    const spacing = 20.0;
-    const radius = 0.5;
-
-    for (double x = 0; x < size.width; x += spacing) {
-      for (double y = 0; y < size.height; y += spacing) {
-        canvas.drawCircle(Offset(x, y), radius, paint);
-      }
+    final rnd = Random(7);
+    final light = Paint()..color = const Color(0x0DEEE7DB);
+    final dark = Paint()..color = const Color(0x14000000);
+    final count = (size.width * size.height / 90).round();
+    for (var i = 0; i < count; i++) {
+      final o = Offset(rnd.nextDouble() * size.width, rnd.nextDouble() * size.height);
+      canvas.drawRect(Rect.fromLTWH(o.dx, o.dy, 1, 1), i.isEven ? light : dark);
     }
   }
 

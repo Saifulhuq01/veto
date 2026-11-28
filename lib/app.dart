@@ -1,12 +1,11 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'bridge/veto_method_channel.dart';
-import 'core/theme/spatial_glass_theme.dart';
+import 'core/theme/veto_theme.dart';
 import 'core/theme/veto_colors.dart';
-import 'core/widgets/ambient_background.dart';
-import 'core/widgets/floating_nav_island.dart';
+import 'core/widgets/paper_background.dart';
+import 'core/widgets/veto_nav_bar.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
 import 'features/dashboard/providers/timer_provider.dart';
 import 'features/directives/presentation/directives_screen.dart';
@@ -16,20 +15,20 @@ import 'features/dashboard/providers/subscription_provider.dart';
 import 'features/directives/providers/accessibility_provider.dart';
 import 'features/onboarding/presentation/onboarding_screen.dart';
 import 'features/onboarding/providers/onboarding_provider.dart';
-import 'core/widgets/glass_panel.dart';
-import 'core/widgets/glass_button.dart';
-import 'core/widgets/animated_streak_flame.dart';
+import 'core/widgets/veto_card.dart';
+import 'core/widgets/veto_button.dart';
 import 'features/analytics/presentation/analytics_screen.dart';
 import 'features/rewards/presentation/rewards_sheet.dart';
 import 'features/bedtime/presentation/bedtime_settings.dart';
 import 'features/sounds/presentation/ambient_sound_panel.dart';
 import 'features/settings/providers/backup_provider.dart';
 import 'features/directives/presentation/widgets/block_screen_customizer.dart';
-import 'package:rive/rive.dart' hide RadialGradient;
+import 'core/icons/veto_glyphs.dart';
+import 'core/widgets/veto_stamp.dart';
+import 'core/widgets/veto_sheet.dart';
 
 
-/// Veto app shell — MaterialApp with spatial glass theme,
-/// ambient background, floating nav island, and page switching.
+/// Veto app shell — theme, paper background, top bar, docked nav and pages.
 class VetoApp extends StatelessWidget {
   const VetoApp({super.key});
 
@@ -38,7 +37,7 @@ class VetoApp extends StatelessWidget {
     return MaterialApp(
       title: 'Veto',
       debugShowCheckedModeBanner: false,
-      theme: SpatialGlassTheme.darkTheme,
+      theme: VetoTheme.dark,
       home: const _VetoEntryPoint(),
     );
   }
@@ -54,10 +53,8 @@ class _VetoEntryPoint extends ConsumerWidget {
 
     if (onboarding.isLoading) {
       return const Scaffold(
-        backgroundColor: VetoColors.canvasBase,
-        body: Center(
-          child: CircularProgressIndicator(color: VetoColors.secondary),
-        ),
+        backgroundColor: VetoColors.ink,
+        body: Center(child: VetoStamp(size: 96)),
       );
     }
 
@@ -74,8 +71,7 @@ class _VetoEntryPoint extends ConsumerWidget {
   }
 }
 
-/// Main shell with ambient background, floating top nav, content pages,
-/// and floating bottom nav island.
+/// Main shell: paper background, page content, top bar and docked nav.
 class VetoShell extends ConsumerStatefulWidget {
   const VetoShell({super.key});
 
@@ -85,6 +81,7 @@ class VetoShell extends ConsumerStatefulWidget {
 
 class _VetoShellState extends ConsumerState<VetoShell> {
   int _currentIndex = 0;
+  int _direction = 1;
 
   static const _pages = [
     DashboardScreen(),
@@ -93,14 +90,21 @@ class _VetoShellState extends ConsumerState<VetoShell> {
     AnalyticsScreen(),
   ];
 
+  void _go(int index) {
+    if (index == _currentIndex) return;
+    setState(() {
+      _direction = index > _currentIndex ? 1 : -1;
+      _currentIndex = index;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
-    // Set immersive system UI
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: VetoColors.canvasBase,
+      systemNavigationBarColor: VetoColors.ink,
       systemNavigationBarIconBrightness: Brightness.light,
     ));
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -108,10 +112,7 @@ class _VetoShellState extends ConsumerState<VetoShell> {
     // Register native trigger lockdown callback
     VetoMethodChannel().registerTriggerCallback(() {
       ref.read(timerProvider.notifier).start();
-      // Snap to Dashboard (index 0) if not there
-      if (mounted && _currentIndex != 0) {
-        setState(() => _currentIndex = 0);
-      }
+      if (mounted) _go(0);
     });
 
     // Restore timer state after process death — if a lockdown was active
@@ -123,22 +124,26 @@ class _VetoShellState extends ConsumerState<VetoShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: VetoColors.ink,
       body: Stack(
         children: [
-          // ── Ambient background (RepaintBoundary isolated) ──
-          const Positioned.fill(
-            child: AmbientBackground(),
-          ),
+          const Positioned.fill(child: PaperBackground()),
 
-          // ── Page content ──
+          // Pages slide a few pixels in the direction you navigated and fade.
           Positioned.fill(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
+              duration: const Duration(milliseconds: 340),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
+                final incoming = child.key == ValueKey(_currentIndex);
+                final dx = (incoming ? 0.06 : -0.06) * _direction;
                 return FadeTransition(
                   opacity: animation,
-                  child: child,
+                  child: SlideTransition(
+                    position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(animation),
+                    child: child,
+                  ),
                 );
               },
               child: KeyedSubtree(
@@ -148,86 +153,71 @@ class _VetoShellState extends ConsumerState<VetoShell> {
             ),
           ),
 
-          // ── Floating top nav bar ──
-          _FloatingTopNav(),
+          const _TopBar(),
 
-          // ── Floating bottom nav island ──
-          FloatingNavIsland(
-            currentIndex: _currentIndex,
-            onTap: (index) => setState(() => _currentIndex = index),
-          ),
+          VetoNavBar(currentIndex: _currentIndex, onTap: _go),
         ],
       ),
     );
   }
 }
 
-/// Floating glass top navigation bar — "Veto" brand + achievements/settings buttons.
-class _FloatingTopNav extends ConsumerWidget {
+/// Top bar: wordmark, a live status tag, achievements and control panel.
+/// Content scrolls *under* it and fades out through an ink gradient.
+class _TopBar extends ConsumerWidget {
+  const _TopBar();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final top = MediaQuery.of(context).padding.top;
+    final timer = ref.watch(timerProvider);
+    final locked = timer.isRunning && !timer.isPaused;
     return Positioned(
-      top: MediaQuery.of(context).padding.top + 12,
+      top: 0,
       left: 0,
       right: 0,
-      child: Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(9999),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-            child: Container(
-              width: MediaQuery.of(context).size.width * 0.9,
-              constraints: const BoxConstraints(maxWidth: 448),
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(
-                color: VetoColors.glassWhite5,
-                borderRadius: BorderRadius.circular(9999),
-                border: Border.all(
-                  color: VetoColors.glassBorder,
-                  width: 1,
+      child: IgnorePointer(
+        ignoring: false,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(20, top + 6, 12, 14),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [VetoColors.ink, Color(0xE60C0B0A), Color(0x000C0B0A)],
+              stops: [0, 0.7, 1],
+            ),
+          ),
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                const Text(
+                  'VETO',
+                  style: TextStyle(
+                    fontFamily: 'BigShoulders',
+                    fontWeight: FontWeight.w900,
+                    fontSize: 30,
+                    height: 1,
+                    letterSpacing: 2,
+                    color: VetoColors.bone,
+                  ),
                 ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: VetoColors.glassInnerGlow,
-                    blurRadius: 1,
-                    offset: Offset(0, 1),
-                    blurStyle: BlurStyle.inner,
-                  ),
-                  BoxShadow(
-                    color: Color(0x4D000000),
-                    blurRadius: 16,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  // Achievements Trophy
-                  _NavButton(
-                    icon: Icons.emoji_events_outlined,
-                    tooltip: 'Achievements',
-                    onTap: () => _showAchievementsSheet(context, ref),
-                  ),
-                  // Brand
-                  const Text(
-                    'Veto',
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: -0.32,
-                    ),
-                  ),
-                  // Settings Control Panel
-                  _NavButton(
-                    icon: Icons.settings_outlined,
-                    tooltip: 'Control Panel',
-                    onTap: () => _showSettingsSheet(context, ref),
-                  ),
-                ],
-              ),
+                const SizedBox(width: 12),
+                _StatusTag(locked: locked, windDown: timer.isWindDown),
+                const Spacer(),
+                _NavButton(
+                  icon: VetoGlyphs.medal,
+                  tooltip: 'Achievements',
+                  onTap: () => _showAchievementsSheet(context, ref),
+                ),
+                const SizedBox(width: 6),
+                _NavButton(
+                  icon: VetoGlyphs.sliders,
+                  tooltip: 'Control panel',
+                  onTap: () => _showSettingsSheet(context, ref),
+                ),
+              ],
             ),
           ),
         ),
@@ -235,7 +225,85 @@ class _FloatingTopNav extends ConsumerWidget {
     );
   }
 
-  void _showAchievementsSheet(BuildContext context, WidgetRef ref) {
+}
+
+/// Small mono tag next to the wordmark: READY, or a blinking LOCKED.
+class _StatusTag extends StatefulWidget {
+  const _StatusTag({required this.locked, required this.windDown});
+  final bool locked;
+  final bool windDown;
+
+  @override
+  State<_StatusTag> createState() => _StatusTagState();
+}
+
+class _StatusTagState extends State<_StatusTag> with SingleTickerProviderStateMixin {
+  late final AnimationController _blink =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
+
+  @override
+  void didUpdateWidget(_StatusTag old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.locked && !_blink.isAnimating) _blink.repeat(reverse: true);
+    if (!widget.locked && _blink.isAnimating) {
+      _blink.stop();
+      _blink.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _blink.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.locked
+        ? (widget.windDown ? VetoColors.amber : VetoColors.veto)
+        : VetoColors.boneFaint;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        border: Border.all(color: color.withValues(alpha: 0.6)),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FadeTransition(
+            opacity: widget.locked ? _blink : const AlwaysStoppedAnimation(1),
+            child: Container(width: 5, height: 5, color: color),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            widget.locked ? (widget.windDown ? 'ENDING' : 'LOCKED') : 'READY',
+            style: TextStyle(
+              fontFamily: 'PlexMono',
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.4,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _showAchievementsSheet(BuildContext context, WidgetRef ref) {
     final streak = ref.read(streakProvider);
     final streakCount = streak.streakCount;
 
@@ -243,12 +311,10 @@ class _FloatingTopNav extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
-      builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-        child: Container(
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
+      builder: (context) => Container(
           decoration: const BoxDecoration(
-            color: Color(0xFA05050A),
+            color: VetoColors.sheet,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(
               top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -265,28 +331,23 @@ class _FloatingTopNav extends ConsumerWidget {
                   width: 48,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: VetoColors.bone.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Center(
-                child: Icon(
-                  Icons.emoji_events,
-                  color: VetoColors.secondary,
-                  size: 48,
-                ),
-              ),
+              const SheetEmblem(icon: VetoGlyphs.medal, color: VetoColors.amber),
               const SizedBox(height: 16),
               const Text(
                 'FOCUS ACHIEVEMENTS',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 20,
+                  fontFamily: 'BigShoulders',
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 2.0,
+                  color: VetoColors.bone,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 8),
@@ -295,7 +356,7 @@ class _FloatingTopNav extends ConsumerWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: VetoColors.bone.withValues(alpha: 0.6),
                   height: 1.4,
                 ),
               ),
@@ -303,7 +364,7 @@ class _FloatingTopNav extends ConsumerWidget {
 
               // Badges Grid
               _BadgeRow(
-                icon: Icons.star_border,
+                icon: VetoGlyphs.star,
                 title: 'Focus Apprentice',
                 subtitle: 'Maintain a 3-day focus streak',
                 isUnlocked: streakCount >= 3,
@@ -312,7 +373,7 @@ class _FloatingTopNav extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               _BadgeRow(
-                icon: Icons.bolt,
+                icon: VetoGlyphs.bolt,
                 title: 'Flow State Master',
                 subtitle: 'Maintain a 7-day focus streak',
                 isUnlocked: streakCount >= 7,
@@ -321,7 +382,7 @@ class _FloatingTopNav extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               _BadgeRow(
-                icon: Icons.shield_outlined,
+                icon: VetoGlyphs.shield,
                 title: 'Distraction Exorcist',
                 subtitle: 'Maintain a 14-day focus streak',
                 isUnlocked: streakCount >= 14,
@@ -330,7 +391,7 @@ class _FloatingTopNav extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               _BadgeRow(
-                icon: Icons.spa_outlined,
+                icon: VetoGlyphs.leaf,
                 title: 'Productivity Zen',
                 subtitle: 'Maintain a 30-day focus streak',
                 isUnlocked: streakCount >= 30,
@@ -338,8 +399,8 @@ class _FloatingTopNav extends ConsumerWidget {
                 currentCount: streakCount,
               ),
               const SizedBox(height: 24),
-              GlassButton(
-                label: 'Awesome',
+              VetoButton(
+                label: 'Done',
                 onPressed: () => Navigator.pop(context),
                 isExpanded: true,
               ),
@@ -347,11 +408,10 @@ class _FloatingTopNav extends ConsumerWidget {
           ),
         ),
       ),
-      ),
     );
   }
 
-  void _showSettingsSheet(BuildContext context, WidgetRef ref) {
+void _showSettingsSheet(BuildContext context, WidgetRef ref) {
     final isPro = ref.watch(subscriptionProvider);
     final accessibility = ref.watch(accessibilityProvider);
 
@@ -359,12 +419,10 @@ class _FloatingTopNav extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
-      builder: (sheetContext) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-        child: Container(
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
+      builder: (sheetContext) => Container(
           decoration: const BoxDecoration(
-            color: Color(0xFA05050A),
+            color: VetoColors.sheet,
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(
               top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -381,34 +439,29 @@ class _FloatingTopNav extends ConsumerWidget {
                   width: 48,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: VetoColors.bone.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               const SizedBox(height: 24),
-              const Center(
-                child: Icon(
-                  Icons.tune,
-                  color: VetoColors.secondary,
-                  size: 48,
-                ),
-              ),
+              const SheetEmblem(icon: VetoGlyphs.sliders, color: VetoColors.bone),
               const SizedBox(height: 16),
               const Text(
                 'VETO CONTROL PANEL',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 20,
+                  fontFamily: 'BigShoulders',
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 2.0,
+                  color: VetoColors.bone,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 24),
 
               // ── Pro Subscription Switcher ──
-              GlassPanel(
+              VetoCard(
                 borderRadius: 16,
                 blurSigma: 16,
                 padding: const EdgeInsets.all(16),
@@ -420,11 +473,11 @@ class _FloatingTopNav extends ConsumerWidget {
                       height: 40,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isPro ? VetoColors.secondary.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.05),
+                        color: isPro ? VetoColors.secondary.withValues(alpha: 0.1) : VetoColors.bone.withValues(alpha: 0.05),
                       ),
                       child: Icon(
-                        isPro ? Icons.workspace_premium : Icons.person_outline,
-                        color: isPro ? VetoColors.secondary : Colors.white60,
+                        isPro ? VetoGlyphs.crown : VetoGlyphs.person,
+                        color: isPro ? VetoColors.secondary : VetoColors.bone60,
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -434,12 +487,12 @@ class _FloatingTopNav extends ConsumerWidget {
                         children: [
                           Text(
                             isPro ? 'Veto Pro Active' : 'Veto Free Tier',
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: VetoColors.bone, fontSize: 14),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             isPro ? 'Unlimited profiles & deep blocking rules active.' : 'Upgrade to unlock all focus profiles & schedules.',
-                            style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.5)),
+                            style: TextStyle(fontSize: 11, color: VetoColors.bone.withValues(alpha: 0.5)),
                           ),
                         ],
                       ),
@@ -458,11 +511,11 @@ class _FloatingTopNav extends ConsumerWidget {
 
               const Text(
                 'DIAGNOSTICS & SYSTEM',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: VetoColors.onSurfaceVariant, letterSpacing: 1.5),
+                style: TextStyle(fontFamily: 'PlexMono', fontSize: 11, fontWeight: FontWeight.w600, color: VetoColors.onSurfaceVariant, letterSpacing: 1.5),
               ),
               const SizedBox(height: 12),
 
-              GlassPanel(
+              VetoCard(
                 borderRadius: 16,
                 blurSigma: 16,
                 padding: const EdgeInsets.all(8),
@@ -471,32 +524,32 @@ class _FloatingTopNav extends ConsumerWidget {
                     ListTile(
                       dense: true,
                       leading: Icon(
-                        Icons.accessibility_new,
-                        color: accessibility.isEnabled ? VetoColors.secondary : Colors.amber,
+                        VetoGlyphs.person,
+                        color: accessibility.isEnabled ? VetoColors.secondary : VetoColors.amber,
                         size: 20,
                       ),
-                      title: const Text('Accessibility Permission', style: TextStyle(color: Colors.white)),
+                      title: const Text('Accessibility Permission', style: TextStyle(color: VetoColors.bone)),
                       subtitle: Text(
                         accessibility.isEnabled ? 'Service active' : 'Service disabled',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11),
+                        style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11),
                       ),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () => ref.read(accessibilityProvider.notifier).openSettings(),
                     ),
-                    Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
+                    Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1, indent: 48),
                     ListTile(
                       dense: true,
                       leading: const Icon(
-                        Icons.lock_open,
+                        VetoGlyphs.unlock,
                         color: VetoColors.secondary,
                         size: 20,
                       ),
-                      title: const Text('App Overlay Permission', style: TextStyle(color: Colors.white)),
+                      title: const Text('App Overlay Permission', style: TextStyle(color: VetoColors.bone)),
                       subtitle: const Text(
                         'Required to draw block page overlays',
-                        style: TextStyle(color: Colors.white24, fontSize: 11),
+                        style: TextStyle(color: VetoColors.bone24, fontSize: 11),
                       ),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () async {
                         await VetoMethodChannel().requestOverlayPermission();
                       },
@@ -509,11 +562,11 @@ class _FloatingTopNav extends ConsumerWidget {
 
               const Text(
                 'FEATURES',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: VetoColors.onSurfaceVariant, letterSpacing: 1.5),
+                style: TextStyle(fontFamily: 'PlexMono', fontSize: 11, fontWeight: FontWeight.w600, color: VetoColors.onSurfaceVariant, letterSpacing: 1.5),
               ),
               const SizedBox(height: 12),
 
-              GlassPanel(
+              VetoCard(
                 borderRadius: 16,
                 blurSigma: 16,
                 padding: const EdgeInsets.all(8),
@@ -521,43 +574,43 @@ class _FloatingTopNav extends ConsumerWidget {
                   children: [
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.monetization_on, color: Color(0xFFFFD700), size: 20),
-                      title: const Text('Focus Coins & Rewards', style: TextStyle(color: Colors.white)),
-                      subtitle: Text('Earn coins for focus sessions', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      leading: const Icon(VetoGlyphs.coin, color: VetoColors.amber, size: 20),
+                      title: const Text('Focus Coins & Rewards', style: TextStyle(color: VetoColors.bone)),
+                      subtitle: Text('Earn coins for focus sessions', style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () {
                         Navigator.pop(sheetContext, 'rewards');
                       },
                     ),
-                    Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
+                    Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1, indent: 48),
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.bedtime, color: VetoColors.orbIndigo, size: 20),
-                      title: const Text('Bedtime Mode', style: TextStyle(color: Colors.white)),
-                      subtitle: Text('Auto-block at night', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      leading: const Icon(VetoGlyphs.moon, color: VetoColors.orbIndigo, size: 20),
+                      title: const Text('Bedtime Mode', style: TextStyle(color: VetoColors.bone)),
+                      subtitle: Text('Auto-block at night', style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () {
                         Navigator.pop(sheetContext, 'bedtime');
                       },
                     ),
-                    Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
+                    Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1, indent: 48),
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.music_note, color: VetoColors.orbFuchsia, size: 20),
-                      title: const Text('Ambient Sounds', style: TextStyle(color: Colors.white)),
-                      subtitle: Text('Background sounds for focus', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      leading: const Icon(VetoGlyphs.music, color: VetoColors.orbFuchsia, size: 20),
+                      title: const Text('Ambient Sounds', style: TextStyle(color: VetoColors.bone)),
+                      subtitle: Text('Background sounds for focus', style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () {
                         Navigator.pop(sheetContext, 'sounds');
                       },
                     ),
-                    Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
+                    Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1, indent: 48),
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.palette, color: VetoColors.secondary, size: 20),
-                      title: const Text('Block Screen Style', style: TextStyle(color: Colors.white)),
-                      subtitle: Text('Customize what blocked apps show', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      leading: const Icon(VetoGlyphs.brush, color: VetoColors.secondary, size: 20),
+                      title: const Text('Block Screen Style', style: TextStyle(color: VetoColors.bone)),
+                      subtitle: Text('Customize what blocked apps show', style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () {
                         Navigator.pop(sheetContext, 'style');
                       },
@@ -570,11 +623,11 @@ class _FloatingTopNav extends ConsumerWidget {
 
               const Text(
                 'DATA & PRIVACY',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: VetoColors.onSurfaceVariant, letterSpacing: 1.5),
+                style: TextStyle(fontFamily: 'PlexMono', fontSize: 11, fontWeight: FontWeight.w600, color: VetoColors.onSurfaceVariant, letterSpacing: 1.5),
               ),
               const SizedBox(height: 12),
 
-              GlassPanel(
+              VetoCard(
                 borderRadius: 16,
                 blurSigma: 16,
                 padding: const EdgeInsets.all(8),
@@ -582,10 +635,10 @@ class _FloatingTopNav extends ConsumerWidget {
                   children: [
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.download, color: VetoColors.secondary, size: 20),
-                      title: const Text('Export Backup', style: TextStyle(color: Colors.white)),
-                      subtitle: Text('Save all settings as JSON', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      leading: const Icon(VetoGlyphs.download, color: VetoColors.secondary, size: 20),
+                      title: const Text('Export Backup', style: TextStyle(color: VetoColors.bone)),
+                      subtitle: Text('Save all settings as JSON', style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () async {
                         Navigator.pop(sheetContext);
                         final success = await ref.read(backupProvider.notifier).exportData();
@@ -599,13 +652,13 @@ class _FloatingTopNav extends ConsumerWidget {
                         }
                       },
                     ),
-                    Divider(color: Colors.white.withValues(alpha: 0.05), height: 1, indent: 48),
+                    Divider(color: VetoColors.bone.withValues(alpha: 0.05), height: 1, indent: 48),
                     ListTile(
                       dense: true,
-                      leading: const Icon(Icons.upload, color: Colors.amber, size: 20),
-                      title: const Text('Import Backup', style: TextStyle(color: Colors.white)),
-                      subtitle: Text('Restore from JSON file', style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11)),
-                      trailing: Icon(Icons.chevron_right, color: Colors.white.withValues(alpha: 0.3)),
+                      leading: const Icon(VetoGlyphs.upload, color: VetoColors.amber, size: 20),
+                      title: const Text('Import Backup', style: TextStyle(color: VetoColors.bone)),
+                      subtitle: Text('Restore from JSON file', style: TextStyle(color: VetoColors.bone.withValues(alpha: 0.4), fontSize: 11)),
+                      trailing: Icon(VetoGlyphs.chevronRight, color: VetoColors.bone.withValues(alpha: 0.3)),
                       onTap: () async {
                         Navigator.pop(sheetContext);
                         final success = await ref.read(backupProvider.notifier).importData();
@@ -626,14 +679,14 @@ class _FloatingTopNav extends ConsumerWidget {
               const SizedBox(height: 20),
 
               // ── Privacy & Policy Details ──
-              GlassButton(
+              VetoButton(
                 label: 'Privacy Policy & Disclosures',
-                variant: GlassButtonVariant.secondary,
+                variant: VetoButtonVariant.secondary,
                 onPressed: () => _showPrivacyPolicyDialog(context),
                 isExpanded: true,
               ),
               const SizedBox(height: 12),
-              GlassButton(
+              VetoButton(
                 label: 'Close',
                 onPressed: () => Navigator.pop(sheetContext),
                 isExpanded: true,
@@ -642,7 +695,6 @@ class _FloatingTopNav extends ConsumerWidget {
           ),
           ),
         ),
-      ),
     ).then((action) {
       if (action != null && context.mounted) {
         switch (action) {
@@ -663,24 +715,22 @@ class _FloatingTopNav extends ConsumerWidget {
     });
   }
 
-  void _showPrivacyPolicyDialog(BuildContext context) {
+void _showPrivacyPolicyDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: AlertDialog(
-          backgroundColor: const Color(0xFA131319),
+      builder: (context) => AlertDialog(
+          backgroundColor: VetoColors.sheet,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
             side: const BorderSide(color: VetoColors.glassBorder),
           ),
           title: const Row(
             children: [
-              Icon(Icons.privacy_tip, color: VetoColors.secondary),
+              Icon(VetoGlyphs.shield, color: VetoColors.secondary),
               SizedBox(width: 12),
               Text(
                 'Disclosures & Policy',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: TextStyle(color: VetoColors.bone, fontWeight: FontWeight.bold),
               ),
             ],
           ),
@@ -693,7 +743,7 @@ class _FloatingTopNav extends ConsumerWidget {
                 children: [
                   Text(
                     'Veto strictly respects your privacy. All processing runs entirely on-device; no data is ever uploaded or transmitted over the internet.',
-                    style: TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
+                    style: TextStyle(color: VetoColors.bone, fontSize: 13, height: 1.4),
                   ),
                   SizedBox(height: 16),
                   Text(
@@ -703,7 +753,7 @@ class _FloatingTopNav extends ConsumerWidget {
                   SizedBox(height: 4),
                   Text(
                     'The Accessibility Service is used solely to detect when a blacklisted application or distracting node is active, blocking target settings edits to ensure lockdown rules remain strictly enforced.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+                    style: TextStyle(color: VetoColors.bone70, fontSize: 12, height: 1.4),
                   ),
                   SizedBox(height: 12),
                   Text(
@@ -713,7 +763,7 @@ class _FloatingTopNav extends ConsumerWidget {
                   SizedBox(height: 4),
                   Text(
                     'The local VPN runs a lightweight DNS proxy on 127.0.0.1 to intercept domain lookups, redirecting distracting websites (e.g. social media) to NXDOMAIN. No actual device traffic is sent through external proxies.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+                    style: TextStyle(color: VetoColors.bone70, fontSize: 12, height: 1.4),
                   ),
                   SizedBox(height: 12),
                   Text(
@@ -723,7 +773,7 @@ class _FloatingTopNav extends ConsumerWidget {
                   SizedBox(height: 4),
                   Text(
                     'UsageStatsManager checks daily foreground active durations. When a configured app exceeds its daily limit, a system overlay locks interaction and guides the user back to the home launcher.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+                    style: TextStyle(color: VetoColors.bone70, fontSize: 12, height: 1.4),
                   ),
                 ],
               ),
@@ -736,10 +786,8 @@ class _FloatingTopNav extends ConsumerWidget {
             ),
           ],
         ),
-      ),
     );
   }
-}
 
 class _NavButton extends StatelessWidget {
   const _NavButton({required this.icon, required this.onTap, this.tooltip});
@@ -749,26 +797,25 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          color: Colors.white,
-          size: 24,
+    return Tooltip(
+      message: tooltip ?? '',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Ink(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: VetoColors.rule),
+            ),
+            child: Icon(icon, color: VetoColors.bone, size: 20),
+          ),
         ),
       ),
     );
-
-    if (tooltip != null) {
-      return Tooltip(message: tooltip!, child: button);
-    }
-    return button;
   }
 }
 
@@ -793,193 +840,125 @@ class _BadgeRow extends StatefulWidget {
   State<_BadgeRow> createState() => _BadgeRowState();
 }
 
-class _BadgeRowState extends State<_BadgeRow> with SingleTickerProviderStateMixin {
-  late final AnimationController _glowController;
-
-  @override
-  void initState() {
-    super.initState();
-    _glowController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    );
-    if (widget.isUnlocked) {
-      _glowController.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant _BadgeRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isUnlocked && !_glowController.isAnimating) {
-      _glowController.repeat(reverse: true);
-    } else if (!widget.isUnlocked && _glowController.isAnimating) {
-      _glowController.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _glowController.dispose();
-    super.dispose();
-  }
-
+class _BadgeRowState extends State<_BadgeRow> {
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _glowController,
-      builder: (context, child) {
-        final glowValue = _glowController.value;
-        final scale = 1.0 + (widget.isUnlocked ? 0.02 * glowValue : 0.0);
-        final glowRadius = widget.isUnlocked ? 4.0 + 8.0 * glowValue : 0.0;
-
-        return Transform.scale(
-          scale: scale,
-          child: GlassPanel(
-            borderRadius: 14,
-            blurSigma: 16,
-            fillOpacity: widget.isUnlocked ? 0.08 : 0.02,
-            borderColor: widget.isUnlocked
-                ? VetoColors.secondary.withValues(alpha: 0.3 + 0.3 * glowValue)
-                : VetoColors.glassBorder,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
+    final w = widget;
+    final color = w.isUnlocked ? VetoColors.amber : VetoColors.boneFaint;
+    return VetoCard(
+      color: w.isUnlocked ? VetoColors.inkHigh : VetoColors.inkRaised,
+      borderColor: w.isUnlocked ? VetoColors.amber.withValues(alpha: 0.45) : VetoColors.rule,
+      padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+      child: Row(
+        children: [
+          // Earned badges are stamped in amber; locked ones stay a faint outline
+          w.isUnlocked
+              ? StampSlam(
+                  ringColor: VetoColors.amber,
+                  child: _BadgeSeal(icon: w.icon, color: color, filled: true),
+                )
+              : _BadgeSeal(icon: w.icon, color: color, filled: false),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: widget.isUnlocked
-                            ? VetoColors.secondary.withValues(alpha: 0.15)
-                            : Colors.white.withValues(alpha: 0.05),
-                        border: Border.all(
-                          color: widget.isUnlocked
-                              ? VetoColors.secondary.withValues(alpha: 0.3 + 0.3 * glowValue)
-                              : Colors.white.withValues(alpha: 0.1),
-                        ),
-                        boxShadow: widget.isUnlocked
-                            ? [
-                                BoxShadow(
-                                  color: VetoColors.secondary.withValues(alpha: 0.3 * glowValue),
-                                  blurRadius: glowRadius,
-                                  spreadRadius: 1,
-                                )
-                              ]
-                            : null,
-                      ),
-                      child: Icon(
-                        widget.icon,
-                        color: widget.isUnlocked ? VetoColors.secondary : Colors.white30,
-                        size: 22,
-                      ),
-                    ),
-                    if (widget.isUnlocked)
-                      Positioned(
-                        bottom: -4,
-                        right: -4,
-                        child: AnimatedStreakFlame(
-                          size: 14,
-                          streakCount: widget.requiredDays,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: widget.isUnlocked ? Colors.white : Colors.white38,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.subtitle,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: widget.isUnlocked ? VetoColors.onSurfaceVariant : Colors.white24,
-                        ),
-                      ),
-                    ],
+                Text(
+                  w.title,
+                  style: TextStyle(
+                    fontFamily: 'BigShoulders',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                    color: w.isUnlocked ? VetoColors.bone : VetoColors.boneDim,
                   ),
                 ),
-                if (widget.isUnlocked)
-                  const Icon(Icons.check_circle, color: VetoColors.secondary, size: 20)
-                else ...[
-                  Text(
-                    '${widget.currentCount}/${widget.requiredDays} d',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Colors.white24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 2),
+                Text(
+                  w.subtitle,
+                  style: const TextStyle(fontSize: 12, color: VetoColors.boneFaint),
+                ),
+                const SizedBox(height: 8),
+                // Punch card: one notch per day of the streak
+                _PunchCard(total: w.requiredDays, filled: w.currentCount.clamp(0, w.requiredDays), color: color),
               ],
             ),
           ),
-        );
-      },
+          const SizedBox(width: 10),
+          Text(
+            w.isUnlocked ? 'EARNED' : '${w.currentCount.clamp(0, w.requiredDays)}/${w.requiredDays}',
+            style: TextStyle(
+              fontFamily: 'PlexMono',
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.2,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Dynamic GPU-bound Rive celebration animation wrapper.
-/// Plays full-screen celebration particles if 'assets/animations/celebration.riv' exists.
-class _CelebrationOverlay extends StatefulWidget {
+class _BadgeSeal extends StatelessWidget {
+  const _BadgeSeal({required this.icon, required this.color, required this.filled});
+  final IconData icon;
+  final Color color;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: filled ? color.withValues(alpha: 0.12) : Colors.transparent,
+        border: Border.all(color: color, width: filled ? 2 : 1),
+      ),
+      child: Icon(icon, color: color, size: 22),
+    );
+  }
+}
+
+class _PunchCard extends StatelessWidget {
+  const _PunchCard({required this.total, required this.filled, required this.color});
+  final int total;
+  final int filled;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: filled.toDouble()),
+      duration: Duration(milliseconds: 300 + 40 * filled),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, __) => Row(
+        children: List.generate(total, (i) {
+          final on = i < v.round();
+          return Expanded(
+            child: Container(
+              height: 5,
+              margin: EdgeInsets.only(right: i == total - 1 ? 0 : (total > 20 ? 1.5 : 3)),
+              decoration: BoxDecoration(
+                color: on ? color : VetoColors.inkHigher,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+/// Wrapper kept for the achievements sheet layout (Rive celebration removed —
+/// the asset never shipped and the dependency required a native NDK build).
+class _CelebrationOverlay extends StatelessWidget {
   const _CelebrationOverlay({required this.child});
   final Widget child;
 
   @override
-  State<_CelebrationOverlay> createState() => _CelebrationOverlayState();
+  Widget build(BuildContext context) => child;
 }
-
-class _CelebrationOverlayState extends State<_CelebrationOverlay> {
-  bool _useRive = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkCelebrationAsset();
-  }
-
-  Future<void> _checkCelebrationAsset() async {
-    try {
-      await rootBundle.load('assets/animations/celebration.riv');
-      if (mounted) {
-        setState(() => _useRive = true);
-      }
-    } catch (_) {
-      // Ignored: keep fallback
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_useRive) return widget.child;
-
-    return Stack(
-      children: [
-        const Positioned.fill(
-          child: IgnorePointer(
-            child: RiveAnimation.asset(
-              'assets/animations/celebration.riv',
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
-        widget.child,
-      ],
-    );
-  }
-}
-

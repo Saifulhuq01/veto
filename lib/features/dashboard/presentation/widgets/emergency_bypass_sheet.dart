@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../core/theme/veto_colors.dart';
-import '../../../../core/widgets/glass_button.dart';
+import '../../../../core/widgets/veto_button.dart';
 import '../../providers/timer_provider.dart';
+import '../../../../core/icons/veto_glyphs.dart';
 
 class EmergencyBypassSheet extends ConsumerStatefulWidget {
   const EmergencyBypassSheet({super.key});
@@ -15,7 +16,7 @@ class EmergencyBypassSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.7),
       builder: (context) => const EmergencyBypassSheet(),
     );
   }
@@ -110,7 +111,7 @@ class _EmergencyBypassSheetState extends ConsumerState<EmergencyBypassSheet> {
               width: 48,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: VetoColors.bone.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -121,14 +122,14 @@ class _EmergencyBypassSheetState extends ConsumerState<EmergencyBypassSheet> {
           const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.warning_amber_rounded, color: VetoColors.error, size: 28),
+              Icon(VetoGlyphs.warning, color: VetoColors.error, size: 28),
               SizedBox(width: 12),
               Text(
                 'Emergency Bypass',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: VetoColors.bone,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -158,12 +159,12 @@ class _EmergencyBypassSheetState extends ConsumerState<EmergencyBypassSheet> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: VetoColors.bone.withValues(alpha: 0.6),
                 height: 1.4,
               ),
             ),
             const SizedBox(height: 32),
-            GlassButton(
+            VetoButton(
               label: 'Return to Focus',
               onPressed: () => Navigator.of(context).pop(),
               isExpanded: true,
@@ -175,7 +176,7 @@ class _EmergencyBypassSheetState extends ConsumerState<EmergencyBypassSheet> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: VetoColors.bone.withValues(alpha: 0.6),
                 height: 1.4,
               ),
             ),
@@ -203,28 +204,28 @@ class _EmergencyBypassSheetState extends ConsumerState<EmergencyBypassSheet> {
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
                       color: _remainingSeconds > 0
-                          ? Colors.white.withValues(alpha: 0.9)
+                          ? VetoColors.bone.withValues(alpha: 0.9)
                           : VetoColors.error,
                     ),
                   ),
                 ),
-              ).animate(target: _remainingSeconds == 0 ? 1 : 0).shimmer(duration: 800.ms, color: Colors.white30).scale(begin: const Offset(1, 1), end: const Offset(1.1, 1.1), curve: Curves.elasticOut, duration: 500.ms),
+              ).animate(target: _remainingSeconds == 0 ? 1 : 0).shimmer(duration: 800.ms, color: VetoColors.bone30).scale(begin: const Offset(1, 1), end: const Offset(1.1, 1.1), curve: Curves.elasticOut, duration: 500.ms),
             ),
             const SizedBox(height: 32),
 
             Row(
               children: [
                 Expanded(
-                  child: GlassButton(
+                  child: VetoButton(
                     label: 'Cancel',
-                    variant: GlassButtonVariant.secondary,
+                    variant: VetoButtonVariant.secondary,
                     onPressed: () => Navigator.of(context).pop(),
                     isExpanded: true,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: GlassButton(
+                  child: VetoButton(
                     label: _remainingSeconds > 0 ? 'Wait' : 'Confirm Bypass',
                     color: VetoColors.error,
                     onPressed: _remainingSeconds > 0 ? null : () => _executeBypass(),

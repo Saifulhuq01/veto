@@ -137,7 +137,7 @@ class BedtimeNotifier extends StateNotifier<BedtimeSettings> {
       final reminderMinute = state.startMinute - state.windDownMinutesBefore;
       await _channel.scheduleNotification(
         id: 2001,
-        title: 'Bedtime in ${state.windDownMinutesBefore} minutes 🌙',
+        title: 'Bedtime in ${state.windDownMinutesBefore} minutes',
         body: 'Time to start winding down. Put your phone away soon.',
         hour: reminderMinute < 0 ? reminderHour - 1 : reminderHour,
         minute: reminderMinute < 0 ? 60 + reminderMinute : reminderMinute,

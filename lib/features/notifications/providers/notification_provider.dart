@@ -109,7 +109,7 @@ class NotificationNotifier extends StateNotifier<NotificationSettings> {
     if (enabled) {
       await _channel.scheduleNotification(
         id: 1001,
-        title: 'Time to Lock In 🔒',
+        title: 'Time to lock in',
         body: 'Start your focus session and protect your deep work.',
         hour: state.dailyReminderHour,
         minute: state.dailyReminderMinute,

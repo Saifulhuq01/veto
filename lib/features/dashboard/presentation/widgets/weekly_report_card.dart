@@ -2,7 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/veto_colors.dart';
-import '../../../../core/widgets/glass_panel.dart';
+import '../../../../core/widgets/veto_card.dart';
 import '../../providers/streak_provider.dart';
 import '../../../../core/widgets/animated_streak_flame.dart';
 
@@ -26,9 +26,8 @@ class WeeklyReportCard extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: GlassPanel(
-        borderRadius: 20,
-        blurSigma: 32,
+      child: VetoCard(
+        borderRadius: 14,
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,27 +37,30 @@ class WeeklyReportCard extends ConsumerWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'WEEKLY REPORT',
+                  'FOCUSED · MON–SUN',
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: VetoColors.onSurfaceVariant,
+                    fontFamily: 'PlexMono',
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: VetoColors.boneDim,
                     letterSpacing: 1.5,
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: VetoColors.secondary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: VetoColors.secondary.withValues(alpha: 0.3), width: 0.5),
+                    color: VetoColors.sageWash,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: VetoColors.sage.withValues(alpha: 0.4)),
                   ),
                   child: Text(
-                    '$focusDaysCount active days',
+                    '$focusDaysCount/7 DAYS',
                     style: const TextStyle(
+                      fontFamily: 'PlexMono',
                       fontSize: 10,
                       fontWeight: FontWeight.w600,
-                      color: VetoColors.secondaryFixedDim,
+                      letterSpacing: 1.2,
+                      color: VetoColors.sage,
                     ),
                   ),
                 ),
@@ -88,9 +90,10 @@ class WeeklyReportCard extends ConsumerWidget {
                           Text(
                             '${totalFocusMinutes ~/ 60}',
                             style: const TextStyle(
-                              fontSize: 28,
+                              fontFamily: 'BigShoulders',
+                              fontSize: 36,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: VetoColors.bone,
                             ),
                           ),
                           const Text(
@@ -104,9 +107,10 @@ class WeeklyReportCard extends ConsumerWidget {
                           Text(
                             '${totalFocusMinutes % 60}',
                             style: const TextStyle(
-                              fontSize: 28,
+                              fontFamily: 'BigShoulders',
+                              fontSize: 36,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: VetoColors.bone,
                             ),
                           ),
                           const Text(
@@ -125,7 +129,7 @@ class WeeklyReportCard extends ConsumerWidget {
                 Container(
                   width: 1,
                   height: 40,
-                  color: Colors.white.withValues(alpha: 0.1),
+                  color: VetoColors.bone.withValues(alpha: 0.1),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -147,9 +151,10 @@ class WeeklyReportCard extends ConsumerWidget {
                           Text(
                             '${streak.streakCount}',
                             style: const TextStyle(
-                              fontSize: 28,
+                              fontFamily: 'BigShoulders',
+                              fontSize: 36,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: VetoColors.bone,
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -158,7 +163,7 @@ class WeeklyReportCard extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
-                              color: Colors.orangeAccent,
+                              color: VetoColors.amber,
                             ),
                           ),
                           AnimatedStreakFlame(
@@ -174,81 +179,72 @@ class WeeklyReportCard extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
 
-            // Bar Chart
+            // Bar chart — sage = time you took back. Bars grow in one after another.
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: daysList.map((day) {
+              children: List.generate(daysList.length, (i) {
+                final day = daysList[i];
                 final mins = history[day] ?? 0;
                 final double ratio = maxMinutes > 0 ? mins / maxMinutes : 0.0;
-                final double barHeight = max(10.0, ratio * maxBarHeight);
                 final bool isZero = mins == 0;
+                final bool isToday = DateTime.now().weekday - 1 == i;
 
                 return Column(
                   children: [
-                    // Bar
-                    Container(
-                      width: 16,
-                      height: maxBarHeight,
-                      alignment: Alignment.bottomCenter,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.03),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.05), width: 0.5),
+                    Text(
+                      isZero ? '·' : '$mins',
+                      style: TextStyle(
+                        fontFamily: 'PlexMono',
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: isZero ? VetoColors.boneFaint : VetoColors.sage,
                       ),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 600),
-                        curve: Curves.easeOutBack,
-                        width: 16,
-                        height: barHeight,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: isZero
-                                ? [Colors.transparent, Colors.transparent]
-                                : [
-                                    VetoColors.secondary,
-                                    VetoColors.emeraldActive,
-                                  ],
-                          ),
-                          boxShadow: isZero
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: VetoColors.secondary.withValues(alpha: 0.3),
-                                    blurRadius: 8,
-                                    spreadRadius: 1,
-                                    offset: const Offset(0, -2),
-                                  ),
-                                ],
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: 22,
+                      height: maxBarHeight,
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: ratio),
+                        duration: Duration(milliseconds: 700 + i * 70),
+                        curve: Interval(i * 0.06, 1, curve: Curves.easeOutCubic),
+                        builder: (_, r, __) => Stack(
+                          alignment: Alignment.bottomCenter,
+                          children: [
+                            // Empty slot: a dashed column outline
+                            Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(3),
+                                border: Border.all(
+                                  color: isToday ? VetoColors.boneFaint : VetoColors.rule,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              height: isZero ? 0 : (r * maxBarHeight).clamp(4.0, maxBarHeight),
+                              decoration: BoxDecoration(
+                                color: VetoColors.sage,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // Value Label
                     Text(
-                      isZero ? '-' : '${mins}m',
+                      day.substring(0, 1),
                       style: TextStyle(
-                        fontSize: 9,
+                        fontFamily: 'PlexMono',
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w600,
-                        color: isZero ? Colors.white30 : Colors.white70,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Day Name Label
-                    Text(
-                      day,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: VetoColors.onSurfaceVariant,
+                        color: isToday ? VetoColors.bone : VetoColors.boneFaint,
                       ),
                     ),
                   ],
                 );
-              }).toList(),
+              }),
             ),
           ],
         ),

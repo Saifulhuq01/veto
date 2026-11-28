@@ -91,7 +91,7 @@ class VetoAlarmReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_veto)
             .setContentTitle(title)
             .setContentText(message)
             .setAutoCancel(true)
@@ -115,7 +115,7 @@ class VetoAlarmReceiver : BroadcastReceiver() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             builder.setCategory(Notification.CATEGORY_REMINDER)
-            builder.setColor(Color.parseColor("#10B981")) // Veto emerald accent
+            builder.setColor(Color.parseColor("#FF4D2E")) // Veto vermilion
         }
 
         notificationManager.notify(notificationId, builder.build())

@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
 
+    <!-- Required by the local DNS proxy that powers website blocking (release builds too) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Required for notifications on API 33+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -24,7 +27,11 @@
     <application
         android:label="Veto"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

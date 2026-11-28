@@ -1,10 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/veto_colors.dart';
-import '../../../../core/widgets/glass_panel.dart';
-import '../../../../core/widgets/glass_button.dart';
+import '../../../../core/widgets/veto_card.dart';
+import '../../../../core/widgets/veto_button.dart';
 import '../../providers/profiles_provider.dart';
+import '../../../../core/icons/veto_glyphs.dart';
 
 /// Bottom sheet for creating a new custom focus profile.
 class CreateProfileSheet extends ConsumerStatefulWidget {
@@ -15,7 +15,7 @@ class CreateProfileSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.75),
+      barrierColor: VetoColors.ink.withValues(alpha: 0.75),
       builder: (context) => const CreateProfileSheet(),
     );
   }
@@ -31,18 +31,18 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
   bool _enableDnd = false;
 
   static const _iconOptions = [
-    _IconChoice(0xe3ae, 'Laptop', Icons.laptop_mac),
-    _IconChoice(0xe332, 'Gym', Icons.fitness_center),
-    _IconChoice(0xe431, 'Book', Icons.menu_book),
-    _IconChoice(0xe51c, 'Night', Icons.nightlight_round),
-    _IconChoice(0xe87c, 'Star', Icons.star),
-    _IconChoice(0xe0cc, 'Music', Icons.music_note),
-    _IconChoice(0xe3c9, 'Brush', Icons.brush),
-    _IconChoice(0xe80e, 'Code', Icons.code),
-    _IconChoice(0xef3d, 'Self', Icons.self_improvement),
-    _IconChoice(0xe14f, 'Edit', Icons.edit),
-    _IconChoice(0xe574, 'School', Icons.school),
-    _IconChoice(0xe531, 'Coffee', Icons.coffee),
+    _IconChoice(0xe3ae, 'Laptop', VetoGlyphs.laptop),
+    _IconChoice(0xe332, 'Gym', VetoGlyphs.dumbbell),
+    _IconChoice(0xe431, 'Book', VetoGlyphs.book),
+    _IconChoice(0xe51c, 'Night', VetoGlyphs.moon),
+    _IconChoice(0xe87c, 'Star', VetoGlyphs.star),
+    _IconChoice(0xe0cc, 'Music', VetoGlyphs.music),
+    _IconChoice(0xe3c9, 'Brush', VetoGlyphs.brush),
+    _IconChoice(0xe80e, 'Code', VetoGlyphs.code),
+    _IconChoice(0xef3d, 'Self', VetoGlyphs.leaf),
+    _IconChoice(0xe14f, 'Edit', VetoGlyphs.pencil),
+    _IconChoice(0xe574, 'School', VetoGlyphs.book),
+    _IconChoice(0xe531, 'Coffee', VetoGlyphs.coffee),
   ];
 
   @override
@@ -53,11 +53,9 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
-      child: Container(
+    return Container(
         decoration: const BoxDecoration(
-          color: Color(0xFA05050A),
+          color: VetoColors.sheet,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: VetoColors.glassBorder, width: 1.5),
@@ -76,7 +74,7 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
                   width: 48,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: VetoColors.bone.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -86,30 +84,31 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
                 'CREATE PROFILE',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 20,
+                  fontFamily: 'BigShoulders',
+                  fontSize: 26,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 2.0,
+                  color: VetoColors.bone,
+                  letterSpacing: 0.6,
                 ),
               ),
               const SizedBox(height: 24),
 
               // Name input
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: 0.06,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: TextField(
                   controller: _nameController,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  style: const TextStyle(color: VetoColors.bone, fontSize: 16),
                   decoration: InputDecoration(
                     hintText: 'Profile name',
                     hintStyle: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.3)),
+                        color: VetoColors.bone.withValues(alpha: 0.3)),
                     border: InputBorder.none,
-                    prefixIcon: Icon(Icons.label_outline,
-                        color: Colors.white.withValues(alpha: 0.4)),
+                    prefixIcon: Icon(VetoGlyphs.tag,
+                        color: VetoColors.bone.withValues(alpha: 0.4)),
                   ),
                 ),
               ),
@@ -119,8 +118,9 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
               const Text(
                 'ICON',
                 style: TextStyle(
+                  fontFamily: 'PlexMono',
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: VetoColors.onSurfaceVariant,
                   letterSpacing: 1.5,
                 ),
@@ -155,7 +155,7 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
                         opt.icon,
                         color: isSelected
                             ? VetoColors.secondary
-                            : Colors.white54,
+                            : VetoColors.bone54,
                         size: 22,
                       ),
                     ),
@@ -168,14 +168,15 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
               const Text(
                 'DURATION',
                 style: TextStyle(
+                  fontFamily: 'PlexMono',
                   fontSize: 11,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: FontWeight.w600,
                   color: VetoColors.onSurfaceVariant,
                   letterSpacing: 1.5,
                 ),
               ),
               const SizedBox(height: 8),
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: 0.04,
@@ -191,14 +192,14 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: VetoColors.bone,
                           ),
                         ),
                         Text(
                           _formatDuration(_durationMinutes),
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.5),
+                            color: VetoColors.bone.withValues(alpha: 0.5),
                           ),
                         ),
                       ],
@@ -220,7 +221,7 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
               const SizedBox(height: 16),
 
               // DND toggle
-              GlassPanel(
+              VetoCard(
                 borderRadius: 14,
                 blurSigma: 16,
                 fillOpacity: 0.04,
@@ -228,14 +229,14 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
                     horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.do_not_disturb_on,
-                        color: Colors.white54, size: 20),
+                    const Icon(VetoGlyphs.minusCircle,
+                        color: VetoColors.bone54, size: 20),
                     const SizedBox(width: 12),
                     const Expanded(
                       child: Text(
                         'Enable Do Not Disturb',
                         style: TextStyle(
-                            color: Colors.white, fontSize: 14),
+                            color: VetoColors.bone, fontSize: 14),
                       ),
                     ),
                     Switch(
@@ -250,9 +251,9 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
               const SizedBox(height: 28),
 
               // Save button
-              GlassButton(
+              VetoButton(
                 label: 'Create Profile',
-                icon: Icons.add,
+                icon: VetoGlyphs.plus,
                 onPressed: _nameController.text.trim().isEmpty
                     ? null
                     : () {
@@ -272,17 +273,16 @@ class _CreateProfileSheetState extends ConsumerState<CreateProfileSheet> {
                 isExpanded: true,
               ),
               const SizedBox(height: 12),
-              GlassButton(
+              VetoButton(
                 label: 'Cancel',
-                variant: GlassButtonVariant.secondary,
+                variant: VetoButtonVariant.secondary,
                 onPressed: () => Navigator.pop(context),
                 isExpanded: true,
               ),
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   String _formatDuration(int minutes) {
