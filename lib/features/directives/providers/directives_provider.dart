@@ -160,25 +160,57 @@ class DirectivesNotifier extends StateNotifier<DirectivesState> {
   Future<void> _init() async {
     // 1. Load active deep block rules from native channel
     final activeNativeRules = await _channel.getActiveRules();
+    final prefs = await SharedPreferences.getInstance();
 
-    final updatedDeepBlocks = state.deepBlocks.map((rule) {
+    // Custom rules from the Rule Builder are persisted in prefs — restore them
+    // so they stay visible (and switch-off-able) after a restart.
+    var baseRules = state.deepBlocks;
+    final savedJson = prefs.getString('veto_deep_blocks');
+    if (savedJson != null) {
+      try {
+        final decoded = jsonDecode(savedJson) as List<dynamic>;
+        final saved = decoded.map((e) {
+          final m = e as Map<String, dynamic>;
+          return DeepBlockRule(
+            id: m['id'] as String,
+            featureName: m['featureName'] as String,
+            packageName: m['packageName'] as String,
+            nodeTexts: (m['nodeTexts'] as List<dynamic>).cast<String>(),
+            iconData: m['iconData'] as int? ?? 0,
+            isActive: m['isActive'] as bool? ?? false,
+          );
+        }).toList();
+        final ids = saved.map((r) => r.id).toSet();
+        baseRules = [...saved, ...state.deepBlocks.where((r) => !ids.contains(r.id))];
+      } catch (_) {}
+    }
+
+    // Native is the source of truth for what's enforced. Whole-app blocks
+    // ("*") are a different feature and don't count as a deep block.
+    final updatedDeepBlocks = baseRules.map((rule) {
       final nativeTargets = activeNativeRules[rule.packageName];
-      // If rule exists in native rules, sync its UI status
-      final isActive = nativeTargets != null && nativeTargets.isNotEmpty;
+      final isActive = nativeTargets != null && nativeTargets.any((t) => t != '*');
       return rule.copyWith(isActive: isActive);
     }).toList();
 
-    // If native rules are empty (first install), seed default active ones
-    if (activeNativeRules.isEmpty) {
-      for (final rule in state.deepBlocks) {
-        if (rule.isActive) {
-          await _channel.setDeepBlockRule(rule.packageName, rule.nodeTexts, true);
+    // Seed the default rules exactly once (first install) — not every time the
+    // user happens to have switched all deep blocks off.
+    if (!(prefs.getBool('veto_deep_blocks_seeded') ?? false)) {
+      final hasNativeDeep = activeNativeRules.values.any((t) => t.any((x) => x != '*'));
+      if (!hasNativeDeep) {
+        for (var i = 0; i < updatedDeepBlocks.length; i++) {
+          final defaults = state.deepBlocks.where((r) => r.id == updatedDeepBlocks[i].id);
+          if (defaults.isNotEmpty && defaults.first.isActive) {
+            await _channel.setDeepBlockRule(
+                updatedDeepBlocks[i].packageName, updatedDeepBlocks[i].nodeTexts, true);
+            updatedDeepBlocks[i] = updatedDeepBlocks[i].copyWith(isActive: true);
+          }
         }
       }
+      await prefs.setBool('veto_deep_blocks_seeded', true);
     }
 
     // 2. Load app limits from SharedPreferences
-    final prefs = await SharedPreferences.getInstance();
     final limitsJson = prefs.getString('veto_app_limits');
     List<AppLimitRule> loadedLimits = state.appLimits;
 

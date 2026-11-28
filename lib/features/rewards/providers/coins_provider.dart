@@ -82,6 +82,7 @@ class CoinsNotifier extends StateNotifier<CoinsState> {
   static const _prefsTodayDateKey = 'veto_coins_today_date';
   static const _prefsChallengeKey = 'veto_daily_challenge';
   static const _prefsChallengeDateKey = 'veto_challenge_date';
+  static const _prefsTodayFocusKey = 'veto_focus_minutes_today';
 
   static const _challengePool = [
     DailyChallenge(
@@ -163,15 +164,26 @@ class CoinsNotifier extends StateNotifier<CoinsState> {
     final multiplier = getMultiplier(streakCount);
     final earned = (focusMinutes * multiplier).round();
 
+    final prefs = await SharedPreferences.getInstance();
+    // Roll the daily counters over if the app stayed open past midnight
+    final today = _todayStr();
+    final sameDay = (prefs.getString(_prefsTodayDateKey) ?? '') == today;
+    if (!sameDay) await prefs.setString(_prefsTodayDateKey, today);
+    final earnedBefore = sameDay ? state.todayEarned : 0;
+    // The daily challenge is about *minutes focused*, not coins (coins include
+    // the streak multiplier), so track minutes separately.
+    final focusToday =
+        (sameDay ? (prefs.getInt(_prefsTodayFocusKey) ?? 0) : 0) + focusMinutes;
+    await prefs.setInt(_prefsTodayFocusKey, focusToday);
+
     final newTotal = state.totalCoins + earned;
-    final newTodayEarned = state.todayEarned + earned;
+    final newTodayEarned = earnedBefore + earned;
 
     // Check daily challenge completion
     DailyChallenge? updatedChallenge = state.dailyChallenge;
     int challengeBonus = 0;
     if (updatedChallenge != null && !updatedChallenge.isCompleted) {
-      final totalFocusToday = state.todayEarned + focusMinutes;
-      if (totalFocusToday >= updatedChallenge.targetMinutes) {
+      if (focusToday >= updatedChallenge.targetMinutes) {
         challengeBonus = updatedChallenge.rewardCoins;
         updatedChallenge = DailyChallenge(
           id: updatedChallenge.id,
@@ -191,7 +203,6 @@ class CoinsNotifier extends StateNotifier<CoinsState> {
       streakMultiplier: multiplier,
     );
 
-    final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_prefsCoinsKey, state.totalCoins);
     await prefs.setInt(_prefsTodayKey, state.todayEarned);
     if (updatedChallenge != null) {

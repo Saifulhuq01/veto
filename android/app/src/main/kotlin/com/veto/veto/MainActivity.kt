@@ -71,10 +71,11 @@ class MainActivity : FlutterActivity() {
             val dndEnabled = prefs.getBoolean("flutter.veto_block_notifications_enabled", false)
             val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                if (notificationManager.isNotificationPolicyAccessGranted) {
+                // Only re-assert Veto's own DND. Never switch DND *off* here —
+                // the user may have turned it on themselves.
+                if (dndEnabled && notificationManager.isNotificationPolicyAccessGranted) {
                     notificationManager.setInterruptionFilter(
-                        if (dndEnabled) android.app.NotificationManager.INTERRUPTION_FILTER_NONE
-                        else android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                        android.app.NotificationManager.INTERRUPTION_FILTER_NONE
                     )
                 }
             }
@@ -220,7 +221,7 @@ class MainActivity : FlutterActivity() {
                             val total = getTotalUsageMinutesToday(this)
                             result.success(total.toInt())
                         } catch (e: Exception) {
-                            result.success(179) // fallback
+                            result.success(0) // unknown — never invent a number
                         }
                     }
 
